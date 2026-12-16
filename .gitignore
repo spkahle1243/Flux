@@ -1,0 +1,9 @@
+node_modules/
+dist/
+shots/
+# scratch playtest scripts
+tools/t1.mjs
+tools/t2.mjs
+tools/t4.mjs
+tools/t5.mjs
+tools/t6.mjs
