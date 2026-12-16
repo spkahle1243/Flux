@@ -1,8 +1,9 @@
 // Loads a .kit file: every modelled part, its simpler versions, and its size.
 import * as THREE from 'three/webgpu';
+import { bytes } from './fetch.js';
 const half = THREE.DataUtils.fromHalfFloat;
 export async function loadKit(url) {
-  const buf = await (await fetch(url)).arrayBuffer(), dv = new DataView(buf), jl = dv.getUint32(4, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl)));
+  const buf = await bytes(url), dv = new DataView(buf), jl = dv.getUint32(4, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl)));
   const at = 8 + jl, nv = head.nv, f = new Float32Array(buf, at, nv * 6), b = new Uint8Array(buf, at, nv * 24), h = new Uint16Array(buf, at, nv * 12), idx = new Uint32Array(buf, at + nv * 24, head.ni), parts = {};
   for (const [name, m] of Object.entries(head.mods)) {
     const lods = m.lod.map(([v0, n, i0, ni]) => {
