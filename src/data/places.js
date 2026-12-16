@@ -6,7 +6,7 @@
 //   1-6  tunnels that shift: each group is open only on some days
 //   !  opens on a long flux only        ?  sealed room, opened by a collapse next to it
 //   @  your shaft     %  a crew's lift   *  chimney      $  old service lift
-//   &  solid block you can stand on
+//   &  solid block you can stand on      ~  open air: the gorge, seen over a balustrade
 //   A-Z building interior; the same letter in lower case is the cell with the door
 export const CITY = [
   '####################################',
@@ -21,16 +21,16 @@ export const CITY = [
   '########//#########//########//#####',
   '########//#########//########//#####',
   '########//#########//########//#####',
-  '###............................#####',
-  '###............................#####',
-  '###..CCCC..DDDDD..33..EEEE..&&.#####',
-  '###..CCCC..DDDDD??33..EEEE..&&.%####',
-  '###..CCcC..DDdDD##33..EeEE.....#####',
-  '###............................#####',
-  '###..GGGG..........IIII..JJJ...#####',
-  '###..GGGG...KK.....IIII..JJJ.#######',
-  '###..gGGG...Kk.....iIII..jJJ.44#####',
-  '###..........................44#####',
+  '~~~............................#####',
+  '~~~............................#####',
+  '~~~..CCCC..DDDDD..33..EEEE..&&.#####',
+  '~~~..CCCC..DDDDD??33..EEEE..&&.%####',
+  '~~~..CCcC..DDdDD##33..EeEE.....#####',
+  '~~~............................#####',
+  '~~~..GGGG..........IIII..JJJ...#####',
+  '~~~..GGGG...KK.....IIII..JJJ.#######',
+  '~~~..gGGG...Kk.....iIII..jJJ.44#####',
+  '~~~..........................44#####',
   '####..LLL..#..////..#..MMMM..44#####',
   '####..LLL..#..////..#..MMMM..#######',
   '####..lLL.*#..////..#..mMMM..#######',

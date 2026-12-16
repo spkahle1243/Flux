@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { Grid, K, CELL } from '../world/grid.js';
 import { Geo } from '../render/geo.js';
-import { U, solidMat, glowMat, skyMat, glacierMat } from '../render/shaders.js';
+import { U, solidMat, glowMat, skyMat } from '../render/shaders.js';
+import { buildValley, Birds } from '../render/vista.js';
 import { setCrown, setLamps } from '../render/atmos.js';
 import { Fx } from '../render/fx.js';
 import { Figure, weaponGeo } from '../render/figures.js';
@@ -57,14 +58,11 @@ export class Crown {
     // Lamps, fences, wood
     for (const [x, z] of [[30, 30], [52, 32], [40, 42], [66, 50], [27, 44]]) { s.cyl(x, 0, z, 0.1, 0.07, 2.8, 6, 0x2f3942); s.cyl(x, 2.5, z, 0.13, 0.19, 0.4, 6, 0xffa640, { e: 2.4 }); s.cyl(x, 2.9, z, 0.26, 0.04, 0.2, 6, 0x232b33); g.addBox(x - 0.12, 0, z - 0.12, x + 0.12, 2.8, z + 0.12); this.lamps.push({ x, y: 2.6, z, hue: 'gold', pow: 0.8, r: 9 }); }
     for (let i = 0; i < 14; i++) { const a = 0.35 + i * 0.185, x = 44 + Math.cos(a) * 33, z = 33 + Math.sin(a) * 24; s.box(x, -0.3, z, 0.14, 1.3, 0.14, D); s.box(x, 1.0, z, 0.2, 0.08, 0.2, SN); }
-    // Neighbours on their own peaks
-    const r = rng(77); for (const [px, pz, py, R, n] of [[-46, -20, -7, 21, 11], [-30, -66, 3, 23, 12], [46, -74, 8, 26, 14], [118, -30, -2, 23, 12], [136, 46, -10, 19, 8], [-62, 60, -13, 18, 8]]) { const m = 11; for (let a = 0; a < m; a++) { const t0 = a / m * 6.283, t1 = (a + 1) / m * 6.283, q0 = 0.85 + hash(a, px) * 0.3, q1 = 0.85 + hash((a + 1) % m, px) * 0.3; for (const [r0, y0, r1, y1, c] of [[1, py, 1.45, py - 16, 0x7c8994], [1.45, py - 16, 2.5, py - 46, 0x6b7883]]) s.quad([px + Math.cos(t0) * R * r1 * q0, y1, pz + Math.sin(t0) * R * r1 * q0], [px + Math.cos(t1) * R * r1 * q1, y1, pz + Math.sin(t1) * R * r1 * q1], [px + Math.cos(t1) * R * r0 * q1, y0, pz + Math.sin(t1) * R * r0 * q1], [px + Math.cos(t0) * R * r0 * q0, y0, pz + Math.sin(t0) * R * r0 * q0], hash(a, 4, px) < 0.3 ? 0xcfdce5 : c); s.tri([px, py + 1.5, pz], [px + Math.cos(t1) * R * q1, py, pz + Math.sin(t1) * R * q1], [px + Math.cos(t0) * R * q0, py, pz + Math.sin(t0) * R * q0], 0xe3ecf2); } for (let i = 0; i < n; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * R * 0.72; house(s, px + Math.cos(a) * q, py + 0.6, pz + Math.sin(a) * q, r() * 6.28, 3 + r() * 3, 2.4 + r() * 2.4, 3 + r() * 2, [0x8a6240, 0xb7ad8c, 0x9aa3a8, 0x7a5233][i % 4], r() < 0.75 ? RED : 0x7d3a30, r() < 0.7); } if (n > 10) { s.box(px, py, pz, 2.4, 10, 2.4, 0xb7ad8c); s.cyl(px, py + 10, pz, 2.1, 0.05, 5, 4, RED, { a0: Math.PI / 4 }); } }
-    for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + hash(i, 9) * 0.2, R = 300 + hash(i, 8) * 160, h = 70 + hash(i, 7) * 120, x = 44 + Math.cos(a) * R, z = 30 + Math.sin(a) * R, w = 60 + hash(i, 6) * 60; s.cyl(x, -50, z, w, w * 0.34, h * 0.7, 6, 0x66788c, { cap: false, a0: i }); s.cyl(x, -50 + h * 0.7, z, w * 0.34, 0.01, h * 0.42, 6, 0xdfe8ef, { cap: false, a0: i }); }
     add(s.build());
-    const gg = new THREE.PlaneGeometry(1400, 1400, 70, 70); gg.rotateX(-Math.PI / 2); const gp = gg.attributes.position; for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i); gp.setY(i, (noise3(x * 0.01, 5, z * 0.01) - 0.5) * 16); } const gla = new THREE.Mesh(gg, glacierMat()); gla.position.set(44, -34, 30); this.scene.add(gla);
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 14), skyMat()); sky.frustumCulled = false; this.sky = sky; this.scene.add(sky);
+    this.valley = buildValley(this.scene); this.birds = new Birds(this.scene, 63, [160, 4, 235, 120]);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(4200, 24, 14), skyMat()); sky.frustumCulled = false; this.sky = sky; this.scene.add(sky);
     this.flags = []; for (const [x, z, y, n] of [[28, 13, 6.6, 9], [46, 53, 5.2, 8]]) for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, q = new Geo(); q.tri([-0.28, 0, 0], [0.28, 0, 0], [0, -0.6, 0], [RED, GD, 0x2f6a78, 0xe8dcc0][i % 4]); const m = add(q.build()); const ex = x === 28 ? 46 : 63, ez = x === 28 ? 53 : 42, ey = x === 28 ? 5.2 : 4.4; m.position.set(x + (ex - x) * t, y + (ey - y) * t - Math.sin(t * Math.PI) * 1.2, z + (ez - z) * t); m.rotation.y = Math.atan2(-(ez - z), ex - x); this.flags.push(m); }
-    this.fx = new Fx(this.scene, 500); this.people = [];
+    this.fx = new Fx(this.scene, 700); this.people = [];
     const man = (k, look, x, z, yaw, name, lines, rank = 0) => { const f = new Figure(k, look, rank); f.g.position.set(x, 0, z); f.g.rotation.y = yaw; this.scene.add(f.g); g.addBox(x - 0.25, 0, z - 0.25, x + 0.25, 1.7, z + 0.25); this.people.push({ f, x, z, name, lines, i: 0 }); };
     man('ansa', 11, 63.9, 40.9, -0.9 + Math.PI + 0.3, 'Ansa Harrow', null); man('town', 5, 38.5, 45.6, 2.2, 'Wren, who mends rope', ['If the ceiling’s crying, whisper.', 'Magpies drop a crate, the whole street comes down. Seen it.', 'You want noise, do it at the top. Never at the bottom.']); man('town', 8, 36.6, 44.2, -1.2, 'Old Tarn', ['Sun opens the ice. Everybody knows that.', 'Cloud all week, and it opened anyway. Explain that.', 'My gran said it breathes. My gran also said a lot of things.']);
     if (S.day > 2) man('town', 3, 58, 54, 0.6, 'The Keeper’s boy', ['I don’t ring them. I just write down when.', 'They ring before the ice moves. Not after. Before.', 'Don’t tell anyone I told you that.']);
@@ -95,8 +93,9 @@ export class Crown {
     for (const q of this.people) { const d = Math.hypot(q.x - p.x, q.z - p.z); q.f.g.position.y = 0; q.f.pose(dt, { sp: 0, aim: 0 }); if (d < 5) { const a = Math.atan2(-(p.x - q.x), -(p.z - q.z)); q.f.g.rotation.y += Math.atan2(Math.sin(a - q.f.g.rotation.y), Math.cos(a - q.f.g.rotation.y)) * Math.min(1, dt * 3); } }
     this.tubes.forEach((t, i) => { t.rotation.z = Math.sin(this.time * 1.3 + i) * 0.04; }); this.flags.forEach((m, i) => { m.rotation.x = Math.sin(this.time * 4 + i * 1.7) * 0.5; });
     if (Math.random() < dt * 22) { const a = Math.random() * 6.28, q = 2 + Math.random() * 20; this.fx.add(p.x + Math.cos(a) * q, p.y + 3 + Math.random() * 6, p.z + Math.sin(a) * q, 1.2 + Math.random(), -0.9, 0.5, 6, 0.045, [1, 1, 1], 0, 0, 0.8); } for (const [x, z] of [[25.5, 15.5]]) if (Math.random() < dt * 5) this.fx.add(x, 7.8, z, 0.5, 1.2, 0.1, 5, 1.1, [0.75, 0.76, 0.8], -0.05, 0, 0.35);
-    this.fx.update(dt); ambience(0.7, 0.0001);
+    this.drift(dt); this.fx.update(dt); ambience(0.7, 0.0001);
   }
-  render(R, dt) { const p = this.player; p.camera(this.cam, dt); setEar(p.x, p.eye, p.z); U.uTime.value = this.time; this.sky.position.copy(this.cam.position); this.scene.background = null; setLamps(this.lamps, this.cam.position, this.time); R.render(this.scene, this.cam); }
+  drift(dt) { for (const q of this.valley.smoke) if (Math.random() < dt * 1.4) this.fx.add(q[0], q[1], q[2], 2.4 + Math.random(), 3 + Math.random(), 0.8, 11, 11, [0.66, 0.66, 0.68], -0.02, 0, 0.26); }
+  render(R, dt) { const p = this.player; p.camera(this.cam, dt); setEar(p.x, p.eye, p.z); U.uTime.value = this.time; this.sky.position.copy(this.cam.position); this.scene.background = null; setLamps(this.lamps, this.cam.position, this.time); this.birds.update(this.time); this.app.draw(this.scene, this.cam); }
   dispose() { this.fx.dispose(); for (const q of this.people) q.f.dispose(); this.player.dispose(); this.scene.traverse((o) => { if (o.geometry && o.isMesh) { /* shared figure parts are cached */ } }); }
 }

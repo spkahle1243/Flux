@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { layCity } from '../world/city.js';
 import { CELL, K, DX, DZ } from '../world/grid.js';
 import { buildCity, containerGeo } from '../render/citymesh.js';
+import { buildGorge, Birds } from '../render/vista.js';
 import { U, solidMat, glowMat } from '../render/shaders.js';
 import { setClock, setLamps } from '../render/atmos.js';
 import { Fx } from '../render/fx.js';
@@ -24,7 +25,7 @@ export const NIGHT = 130, DAWN = 260;
 export class Run {
   constructor(app) {
     this.app = app; this.ui = app.ui; this.scene = new THREE.Scene(); this.cam = app.cam; this.flux = fluxOf(S.day, S.seed); this.T = fluxSecs(this.flux); this.t = 0; this.phase = 'flux'; this.time = 0;
-    this.L = layCity({ seed: S.seed, day: S.day, flux: this.flux }); this.grid = this.L.grid; this.city = buildCity(this.L); this.scene.add(this.city.root);
+    this.L = layCity({ seed: S.seed, day: S.day, flux: this.flux }); this.grid = this.L.grid; this.city = buildCity(this.L); this.scene.add(this.city.root); this.gorge = buildGorge(this.scene); this.birds = new Birds(this.scene, 45, [-70, 8, 60, 70], 0x16262e);
     this.fx = new Fx(this.scene); this.ice = new Ice(this); this.lamps = this.L.lamps.slice(); this.shots = []; this.stuck = []; this.fires = []; this.smokes = []; this.ropes = []; this.events = []; this.flashes = []; this.cold = 0; this.gain = { coin: 0, places: [] }; this.shakeA = 0; this.ended = false; this.storyCells = new Set();
     this.spots = [];
     const geos = {}; this.lidMat = solidMat({ frost: 0.25 }); this.lidMat.side = THREE.DoubleSide;
@@ -109,7 +110,7 @@ export class Run {
     s.dead = true;
   }
   land(s, h, d) {
-    s.dead = true; const you = s.who.isPlayer, i = this.grid.at(s.x, s.z), ni = this.grid.at(s.x + d.x * 0.5, s.z + d.z * 0.5), ceil = h.hit === 'ceil', loud = s.F.steam ? 0 : 0.035; this.noise(s.x, s.y, s.z, loud, you ? 'you' : s.who.id, true);
+    s.dead = true; if (h.hit === 'gulf') return; const you = s.who.isPlayer, i = this.grid.at(s.x, s.z), ni = this.grid.at(s.x + d.x * 0.5, s.z + d.z * 0.5), ceil = h.hit === 'ceil', loud = s.F.steam ? 0 : 0.035; this.noise(s.x, s.y, s.z, loud, you ? 'you' : s.who.id, true);
     if (s.F.relic) { if (ceil && i >= 0 && !this.grid.bld[i]) { sfx('fork', 1, s); this.ice.start(i, 'you'); } else this.toast('It only sings to ceilings'); return; }
     if (s.F.steam) { this.melt(s, d, you); return; }
     sfx(h.hit === 'ice' || ceil ? 'ping' : 'thunk', 0.9, s); this.fx.burst(s.x, s.y, s.z, 6, 2, h.hit === 'ice' || ceil ? [0.7, 0.95, 1] : [0.6, 0.55, 0.5], 0.05, 0.4);
@@ -155,7 +156,7 @@ export class Run {
   crush(i, x, z, by) {
     const mine = by === 'you' || by === 'bell'; S.tally.falls++;
     for (const n of this.npcs) if (n.active || n.state === 'down') { const d = Math.hypot(n.x - x, n.z - z); if (d > 2.5) continue; if (mine) S.crews.habit.ice++; n.hp -= 75; n.flash = 1; n.path = null; if (n.hp < -35 && Math.random() < 0.45) this.kill(n, { type: 'ice', mine }); else { n.state = 'buried'; n.x = x; n.z = z; n.mineFall = mine; n.target = null; this.ui.tip('buried', `${n.name} is under the ice and still knocking. Digging takes time you may not have.`); } }
-    const p = this.player, d = Math.hypot(p.x - x, p.z - z); if (d < 2.5 && p.y < this.grid.ceil[i] - 2 && this.time - (p.iceT ?? -9) > 1.6) { p.iceT = this.time; this.hurt(p, d < 1.5 ? 64 : 38, { type: 'ice' }); if (!this.grid.blocked[i]) p.slow = 2; else if (!p.dead) { // thrown clear
+    const p = this.player, d = Math.hypot(p.x - x, p.z - z); if (d < 2.5 && (p.y < this.grid.ceil[i] - 2) && this.time - (p.iceT ?? -9) > 1.6) { p.iceT = this.time; this.hurt(p, d < 1.5 ? 64 : 38, { type: 'ice' }); if (!this.grid.blocked[i]) p.slow = 2; else if (!p.dead) { // thrown clear
       for (let q = 0; q < 4; q++) { const c = this.grid.step(i, q); if (c >= 0) { p.x = this.grid.cx(c); p.z = this.grid.cz(c); break; } } } }
     for (const n of this.npcs) if (n.active && Math.hypot(n.x - x, n.z - z) < 14) n.bark('ice', true);
   }
@@ -212,6 +213,7 @@ export class Run {
     for (const f of this.fires) { f.t -= dt; if (Math.random() < dt * 34) this.fx.add(f.x + (Math.random() - 0.5), f.y + 0.1, f.z + (Math.random() - 0.5), 0, 1.6, 0, 0.7, 0.42, [1, 0.45 + Math.random() * 0.25, 0.1], -0.5); const i = g.at(f.x, f.z); if (i >= 0 && !g.bld[i]) this.ice.add(i, dt * 0.055, f.who?.isPlayer ? 'you' : null); for (const n of this.actors()) if (Math.hypot(n.x - f.x, n.z - f.z) < 1.3 && Math.abs(n.y - f.y) < 1.5) { n.burn = (n.burn || 0) + dt; if (n.burn > 0.3) { n.burn = 0; this.hurt(n, 7, { by: f.who === n ? null : f.who, type: 'fire' }); } } } this.fires = this.fires.filter((f) => f.t > 0);
     for (const s of this.smokes) { s.t -= dt; if (Math.random() < dt * 26) { const a = Math.random() * 6.28, q = Math.random() * s.r; this.fx.add(s.x + Math.cos(a) * q, s.y + Math.random() * 2.2, s.z + Math.sin(a) * q, 0, 0.25, 0, 2.4, 2.4, [0.62, 0.68, 0.74], 0, 0, 0.5); } } this.smokes = this.smokes.filter((s) => s.t > 0);
     for (const b of this.braziers) if (b.lit && Math.random() < dt * 12) this.fx.add(b.x + (Math.random() - 0.5) * 0.3, b.y + 0.85, b.z + (Math.random() - 0.5) * 0.3, 0, 1.1, 0, 0.6, 0.26, [1, 0.5, 0.14], -0.3);
+    if (p.y < -5 && p.z > 104) for (const [x, z] of [[58, 127], [82, 127], [62, 117.5], [78, 117.5]]) if (Math.random() < dt * 22) this.fx.add(x + (Math.random() - 0.5) * 1.2, -7.1, z + (Math.random() - 0.5) * 1.2, 0, 2.2, 0, 0.7, 0.42, [1, 0.3 + Math.random() * 0.22, 0.06], -0.6);
     // Dust and slow snow in the air around you.
     if (Math.random() < dt * 14) { const a = Math.random() * 6.28, q = 2 + Math.random() * 13; this.fx.add(p.x + Math.cos(a) * q, p.y + 1 + Math.random() * 6, p.z + Math.sin(a) * q, (Math.random() - 0.5) * 0.3, -0.35, (Math.random() - 0.5) * 0.3, 6, 0.035, [0.8, 0.95, 1], 0, 0, 0.6); }
     for (const n of this.npcs) if (n.state === 'buried' && Math.random() < dt * 0.8) sfx('thunk', 0.7, n);
@@ -238,12 +240,12 @@ export class Run {
   places() { const i = this.grid.at(this.player.x, this.player.z), b = i >= 0 ? this.grid.bld[i] : null; if (b === this.place) return; this.place = b; if (b) { const P = PLACES[b], first = !S.places[b]; if (first) { S.places[b] = S.day; this.gain.places.push(b); } this.ui.placeCard(P, first); } }
   render(R, dt) {
     const p = this.player; p.camera(this.cam, dt); this.shakeA = Math.max(0, this.shakeA - dt * 1.6); if (this.shakeA > 0.01 && !S.set.calm) { const a = this.shakeA * this.shakeA * 0.09; this.cam.rotation.x += (Math.random() - 0.5) * a; this.cam.rotation.z += (Math.random() - 0.5) * a; }
-    setEar(p.x, p.eye, p.z); U.uTime.value = this.time; this.scene.background = U.uFog.value;
+    setEar(p.x, p.eye, p.z); U.uTime.value = this.time; this.scene.background = U.uFog.value; { const cx = this.cam.position, gv = cx.y > -5 && cx.y < 24 && cx.z > 36 && cx.z < 110; this.gorge.group.visible = this.birds.m.visible = gv; if (gv) { this.birds.update(this.time); const dk = 1 - smooth(0.8, 1, this.clockV ?? 0); for (const b of this.gorge.beams) { b.m.uniforms.uA.value = b.a * dk; b.m.uniforms.uCol.value.copy(U.uTop.value); } } }
     for (const f of this.flashes) f.t -= dt; this.flashes = this.flashes.filter((f) => f.t > 0); const ex = this.flashes.slice(0, 2); if (p.light && !p.dead) ex.push({ x: p.x - Math.sin(p.yaw) * 1.4, y: p.eye, z: p.z - Math.cos(p.yaw) * 1.4, hue: 'gold', pow: 0.95, r: 15 }); for (const f of this.fires.slice(0, 2)) ex.push({ x: f.x, y: f.y + 0.8, z: f.z, hue: 'fire', pow: 1.6, r: 9 });
     setLamps(this.lamps.concat(this.braziers.filter((b) => b.lit).map((b) => ({ x: b.x, y: b.y + 1.2, z: b.z, hue: 'fire', pow: 1.5, r: 10 }))), this.cam.position, this.time, ex);
     let k = 0; const M = this._m ||= new THREE.Matrix4(); for (const n of this.actors()) { if (k >= 20) break; const y = this.grid.ground(n.x, n.z, n.y + 0.1); M.makeScale(1.15, 1, 1.15); M.setPosition(n.x, y + 0.03, n.z); this.shadow.setMatrixAt(k++, M); } this.shadow.count = k; this.shadow.instanceMatrix.needsUpdate = true;
     if (p.reel && this.lineTo) { if (!this.lineM) { this.lineM = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: 0xd9c9a0 })); this.lineM.frustumCulled = false; this.scene.add(this.lineM); } const m = p.muzzle(), a = this.lineM.geometry.attributes.position; a.setXYZ(0, m.x, m.y, m.z); a.setXYZ(1, this.lineTo.x, this.lineTo.y, this.lineTo.z); a.needsUpdate = true; this.lineM.visible = true; } else if (this.lineM) this.lineM.visible = false;
-    R.render(this.scene, this.cam);
+    this.app.draw(this.scene, this.cam);
   }
   overhead() { const i = this.grid.at(this.player.x, this.player.z); if (i < 0 || this.grid.bld[i]) return 'roof'; return iceState(this.grid.stress[i]); }
 

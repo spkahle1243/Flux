@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Input } from './core/input.js';
 import { startAudio, setVol, sfx } from './core/audio.js';
 import { UI } from './ui/ui.js';
+import { Post } from './render/post.js';
 import { Run } from './game/run.js';
 import { Crown } from './game/crown.js';
 import { S, setS, newGame, load, hasSave, save, thawSlots, shelfMax, stow, hasRoom, addAmmo } from './game/state.js';
@@ -12,13 +13,14 @@ import { rng, clamp } from './core/math.js';
 const $ = (id) => document.getElementById(id), STEP = 1 / 60;
 class App {
   constructor() {
-    this.canvas = $('view'); this.R = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' }); this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.12;
-    this.cam = new THREE.PerspectiveCamera(66, 1, 0.08, 1500); this.input = new Input(this.canvas); this.ui = new UI(this); this.mode = 'home'; this.world = null; this.acc = 0; this.last = 0; this.titled = true; this.scale = 1; this.slowT = 0; this.ft = 16;
+    this.canvas = $('view'); this.R = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' }); this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.12;
+    this.post = new Post(); this.cam = new THREE.PerspectiveCamera(66, 1, 0.1, 5200); this.input = new Input(this.canvas); this.ui = new UI(this); this.mode = 'home'; this.world = null; this.acc = 0; this.last = 0; this.titled = true; this.scale = 1; this.slowT = 0; this.ft = 16;
     addEventListener('resize', () => this.resize()); addEventListener('pointerdown', () => startAudio(), { once: false, passive: true }); addEventListener('keydown', () => startAudio(), { once: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'run' && !this.ui.open && !this.titled) this.ui.pause(); });
     this.touch();
   }
-  resize() { const q = S?.set.q || 'auto', cap = q === 'high' ? 2 : q === 'low' ? 0.75 : 1.5, dpr = Math.min(devicePixelRatio || 1, cap) * (q === 'auto' ? this.scale : 1); this.R.setPixelRatio(dpr); this.R.setSize(innerWidth, innerHeight, false); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); if (this.world?.fx) this.world.fx.mat.uniforms.uH.value = innerHeight * dpr * 0.9; }
+  resize() { const q = S?.set.q || 'auto', cap = q === 'high' ? 2 : q === 'low' ? 0.75 : 1.5, dpr = Math.min(devicePixelRatio || 1, cap) * (q === 'auto' ? this.scale : 1); this.R.setPixelRatio(dpr); this.R.setSize(innerWidth, innerHeight, false); this.post.on = q !== 'low' && !(q === 'auto' && this.plain); if (this.post.on) this.post.size(Math.floor(innerWidth * dpr), Math.floor(innerHeight * dpr)); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); if (this.world?.fx) this.world.fx.mat.uniforms.uH.value = innerHeight * dpr * 0.9; }
+  draw(scene, cam) { this.post.render(this.R, scene, cam, this.mode === 'home' ? 1 : 0); }
   fade(text, fn) { const f = $('fade'); f.textContent = text; f.classList.add('on'); this.hold = true; setTimeout(() => { fn(); this.resize(); this.acc = 0; this.last = performance.now(); this.hold = false; this.frame(performance.now(), true); setTimeout(() => f.classList.remove('on'), 120); }, 480); }
   swap(w, mode) { const old = this.world; this.world = w; this.mode = mode; document.body.classList.toggle('athome', mode === 'home'); if (old) old.dispose(); this.ui.weapon(); this.ui.cl = null; }
   start() { this.titled = false; $('title').classList.remove('on'); setVol(S.set.vol); this.fade('The Crown', () => { this.swap(new Crown(this), 'home'); this.go(); if (!S.tut.intro) { S.tut.intro = 1; this.ui.toast('Your house is behind you. The glowing shaft goes down.', 'big'); this.ui.toast('Check your shelves first. A powder pistol is waiting there.'); } }); }
@@ -38,7 +40,7 @@ class App {
   frame(now, force) {
     if (!force) requestAnimationFrame((t) => this.frame(t)); if (this.hold && !force) return; const w = this.world; if (!w) return;
     let dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (dt <= 0) dt = STEP; const I = this.input;
-    if (this.titled) { w.time += dt; this.titleCam(w, now / 1000); w.fx?.update(dt); this.ui.frame(dt); return; }
+    if (this.titled) { w.time += dt; this.titleCam(w, now / 1000); w.drift?.(dt); w.fx?.update(dt); this.ui.frame(dt); return; }
     if (!this.ui.open) {
       this.acc += dt; let n = 0; while (this.acc >= STEP && n++ < 6) { this.acc -= STEP; this.tick(STEP, I, w); if (this.world !== w || this.ui.open || this.hold) { this.acc = 0; break; } } if (n >= 6) this.acc = 0;
     }
@@ -51,7 +53,7 @@ class App {
     w.update(dt, I);
   }
   // Lose pixels before losing frames.
-  adapt(dt) { this.ft = this.ft * 0.95 + dt * 1000 * 0.05; this.slowT += dt; if ((S.set.q || 'auto') !== 'auto' || this.slowT < 2) return; if (this.ft > 24 && this.scale > 0.5) { this.scale = Math.max(0.5, this.scale - 0.12); this.slowT = 0; this.resize(); } else if (this.ft < 15 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.06); this.slowT = -4; this.resize(); } }
+  adapt(dt) { this.ft = this.ft * 0.95 + dt * 1000 * 0.05; this.slowT += dt; if ((S.set.q || 'auto') !== 'auto' || this.slowT < 2) return; if (this.ft > 30 && this.scale <= 0.62 && !this.plain) { this.plain = true; this.slowT = 0; this.resize(); } else if (this.ft > 24 && this.scale > 0.5) { this.scale = Math.max(0.5, this.scale - 0.12); this.slowT = 0; this.resize(); } else if (this.ft < 15 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.06); this.slowT = -4; this.resize(); } }
   titleCam(w, t) { const c = this.cam; c.position.set(15 + Math.sin(t * 0.06) * 3, 12.5, 2); c.lookAt(47, -1.5, 58); if (Math.abs(c.fov - 52) > 0.1) { c.fov = 52; c.updateProjectionMatrix(); } w.player.fig.g.position.set(41, 0, 47); w.player.fig.g.rotation.y = -2.6; w.player.fig.pose(0.016, {}); w.player.vm.visible = false; const P = w.player; P.cam = c.position; const r = P.camera; P.camera = () => {}; w.render(this.R, 0.016); P.camera = r; for (const q of w.people) { q.f.g.position.y = 0; q.f.pose(0.016, {}); } w.tubes.forEach((q, i) => { q.rotation.z = Math.sin(t * 1.3 + i) * 0.04; }); w.flags.forEach((m, i) => { m.rotation.x = Math.sin(t * 4 + i * 1.7) * 0.5; }); if (Math.random() < 0.5) w.fx.add(40 + Math.random() * 34, 6 + Math.random() * 8, 24 + Math.random() * 40, 1.4, -1, 0.4, 6, 0.06, [1, 1, 1], 0, 0, 0.8); }
   touch() {
     const I = this.input, knob = $('knob'), L = $('zl'), Z = $('zr'); let lid = null, ox = 0, oy = 0, rid = null, rx = 0, ry = 0;

@@ -6,10 +6,10 @@ export const U = {
   uTime: { value: 0 }, uTop: { value: new THREE.Color(0.4, 0.9, 0.9) }, uAmb: { value: new THREE.Color(0.1, 0.16, 0.22) }, uBounce: { value: new THREE.Color(0.06, 0.08, 0.12) },
   uFog: { value: new THREE.Color(0.05, 0.16, 0.2) }, uFogD: { value: 0.022 }, uIce: { value: new THREE.Color(0.2, 0.75, 0.8) }, uDeep: { value: new THREE.Color(0.01, 0.05, 0.09) },
   uLampP: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, -999, 0, 1)) }, uLampC: { value: V3(NL) },
-  uGrid: { value: null }, uFlag: { value: null }, uGridS: { value: new THREE.Vector4(1, 1, 4, 0) }, uPulse: { value: 0 }, uOut: { value: 0 }, uSun: { value: new THREE.Vector3(0.62, 0.40, 0.42).normalize() },
+  uGrid: { value: null }, uFlag: { value: null }, uGridS: { value: new THREE.Vector4(1, 1, 4, 0) }, uPulse: { value: 0 }, uOut: { value: 0 }, uFogM: { value: 1 }, uBig: { value: 0 }, uWarm: { value: new THREE.Color(1, 0.7, 0.42) }, uSun: { value: new THREE.Vector3(0.62, 0.40, 0.42).normalize() },
 };
 const COMMON = /* glsl */`
-uniform float uTime,uFogD,uPulse,uOut; uniform vec3 uTop,uAmb,uBounce,uFog,uIce,uDeep,uSun;
+uniform float uTime,uFogD,uPulse,uOut,uFogM,uBig; uniform vec3 uWarm,uTop,uAmb,uBounce,uFog,uIce,uDeep,uSun;
 uniform vec4 uLampP[${NL}]; uniform vec3 uLampC[${NL}]; uniform sampler2D uGrid,uFlag; uniform vec4 uGridS;
 varying vec3 vW; varying vec3 vN;
 float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -20,7 +20,10 @@ float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
 vec2 gUV(vec2 w){ return w/(uGridS.xy*uGridS.z); }
 vec3 lamps(vec3 p, vec3 n, float wrap){ vec3 s=vec3(0.);
  for(int i=0;i<${NL};i++){ vec3 d=uLampP[i].xyz-p; float l=dot(d,d); float r=uLampP[i].w; if(l<r*r){ float q=sqrt(l); float a=1.-q/r; a*=a; s+=uLampC[i]*a*(wrap+(1.-wrap)*max(dot(n,d/max(q,.001)),0.))/(1.+l*.05); } } return s; }
-vec3 fogged(vec3 c, vec3 p){ float d=length(p-cameraPosition); float f=1.-exp(-pow(d*uFogD,1.35)); return mix(c,uFog,clamp(f,0.,1.)); }
+vec3 fogged(vec3 c, vec3 p){ vec3 v=p-cameraPosition; float d=length(v); vec3 fc=uFog; float q=d*uFogD*uFogM;
+ if(uOut>.5){ vec3 dir=v/max(d,.001); float s=max(dot(dir,uSun),0.); q*=1.+.55*smoothstep(10.,-85.,p.y); fc=mix(uFog,uWarm,clamp(pow(s,4.)*.72+.06,0.,1.)); fc*=.9+.25*smoothstep(-.1,.35,dir.y); }
+ else if(uBig>.5||uFogM<.5){ q*=1.+.5*smoothstep(0.,-50.,p.y); }
+ float f=1.-exp(-pow(q,1.25)); return mix(c,fc,clamp(f,0.,1.)); }
 float caustic(vec2 p){ float t=uTime*.16; vec2 a=p+vec2(sin(p.y*.9+t),cos(p.x*.8-t))*.6; float v=n3(vec3(a*.8,t)); float w=n3(vec3(a*.8+9.,t*1.2)); return pow(max(0.,1.-abs(v-w)*1.9),5.); }
 `;
 const VERT = /* glsl */`
@@ -48,7 +51,7 @@ void main(){ vec3 N=normalize(vN); vec3 base=vC;
  float inside=texture2D(uFlag,gUV(vW.xz+N.xz*.35)).r*(1.-uOut);
  if(N.y>.9&&uOut<.5&&vE<.01&&vW.y<8.){ vec2 q=vW.xz*vec2(1.6,1.1); q.x+=mod(floor(q.y),2.)*.5; vec2 f=abs(fract(q)-.5); float ln=smoothstep(.44,.5,max(f.x,f.y))*(1.-inside); base*=1.-ln*.42; base*=.86+.28*h21(floor(q)); }
  float dr=n3(vW*vec3(.55,.3,.55))*.6+n3(vW*vec3(2.3,.5,2.3))*.28+n3(vW*vec3(7.,1.,7.))*.12; float fr=uFrost*smoothstep(.45,.95,N.y)*(1.-inside)*smoothstep(.36,.70,dr); base=mix(base,vec3(.66,.80,.87),fr);
- base*=.93+.14*n3(vW*3.1);
+ { vec3 w=vW*(uFogM<.5||length(vW-cameraPosition)>140.?.12:1.); float br=n3(w*vec3(5.5,1.3,5.5)+3.)*.5+n3(w*vec3(1.6,.7,1.6))*.5; base*=.80+.42*br; base=mix(base,base*vec3(1.10,.99,.88),n3(w*.8+7.)*.6); }
  float sky=mix(1.,.1,inside);
  vec3 L=mix(uBounce,uAmb,N.y*.5+.5)*mix(1.,.95,inside);
  if(uOut<.5){ float c=caustic(vW.xz*.42+vW.y*.2); L+=uTop*sky*(.16+max(N.y,0.)*(.62+.85*c)+.22*max(dot(N,vec3(.4,.3,.5)),0.)); }
@@ -90,8 +93,8 @@ void main(){
 #ifdef CEIL
  light+=.35*caustic(vW.xz*.2);
 #else
- vec3 R=vW-V*1.8/max(.35,dot(N,V)); vec2 tv=abs(vN.x)>abs(vN.z)?R.zy:R.xy; float bs=vW.y>9.2?9.6:vW.y>-.9?-.2:vW.y>-9.6?-9.2:-14.2; float hl=bs>9.?5.:bs>-1.?10.:7.5; tv.y=(tv.y-bs)*(11./hl)*.82; light*=1.-.62*towers(tv+vec2(floor(R.x*.04)*3.,0.));
- light*=.55+.5*smoothstep(-2.,9.,mod(vW.y+10.,20.));
+ vec3 R=vW-V*1.8/max(.35,dot(N,V)); vec2 tv=abs(vN.x)>abs(vN.z)?R.zy:R.xy; if(uBig>.5) tv.x*=.12; float bs=uBig>.5?-56.:vW.y>9.2?9.6:vW.y>-.9?-.2:vW.y>-9.6?-9.2:-14.2; float hl=uBig>.5?70.:bs>9.?5.:bs>-1.?22.:bs>-10.?14.:20.; tv.y=(tv.y-bs)*(11./hl)*.82; light*=1.-.62*towers(tv+vec2(floor(R.x*.04)*3.,0.));
+ light*=uBig>.5?.35+.75*smoothstep(-40.,90.,vW.y):.62+.42*smoothstep(0.,24.,vW.y-(vW.y>9.6?9.6:vW.y>-.9?0.:-9.));
 #endif
  vec3 col=mix(uDeep,uIce,clamp(light,0.,1.)*.85);
  float white=smoothstep(.42,.8,st); col=mix(col,vec3(.62,.74,.8)*(uIce*.5+dot(uIce,vec3(.33))*.9+.05),white*.55);
@@ -114,7 +117,7 @@ export function glowMat({ add = true } = {}) {
  p=instanceMatrix*p;
 #endif
  vec4 m=modelViewMatrix*p; vD=-m.z; gl_Position=projectionMatrix*m; }`,
-    fragmentShader: `varying vec2 vU; varying float vD; uniform vec3 uCol; uniform float uA,uMode,uTime; void main(){ float a; if(uMode<.5){ float d=length(vU-.5)*2.; a=pow(max(0.,1.-d),1.8); } else { a=pow(vU.y,1.6)*smoothstep(0.,.25,vU.y)*(.75+.25*sin(vU.x*37.+uTime*.4)); } a*=uA*smoothstep(.3,2.5,vD); gl_FragColor=vec4(uCol,a);
+    fragmentShader: `varying vec2 vU; varying float vD; uniform vec3 uCol; uniform float uA,uMode,uTime; void main(){ float a; if(uMode<.5){ float d=length(vU-.5)*2.; a=pow(max(0.,1.-d),1.8); } else { a=pow(vU.y,1.2)*smoothstep(1.,.62,vU.y)*1.5*smoothstep(0.,.25,vU.y)*(.75+.25*sin(vU.x*37.+uTime*.4)); } a*=uA*smoothstep(.3,2.5,vD); gl_FragColor=vec4(uCol,a);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }` });
@@ -132,9 +135,17 @@ void main(){ vec2 p=vW.xz; float n=n3(vec3(p*.035,1.)); float e=edge(p*.034+n*1.
 }` });
 }
 export function skyMat() {
-  return new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uA: { value: new THREE.Color(0x2f5f86) }, uB: { value: new THREE.Color(0xf0b27c) }, uC: { value: new THREE.Color(0xa9bcc6) }, uSun: U.uSun },
+  return new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uA: { value: new THREE.Color(0x3f6d94) }, uB: { value: new THREE.Color(0xffc488) }, uC: { value: new THREE.Color(0xa9bac2) }, uSun: U.uSun, uTime: U.uTime },
     vertexShader: `varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader: `varying vec3 vD; uniform vec3 uA,uB,uC,uSun; void main(){ vec3 d=normalize(vD); float s=max(dot(d,uSun),0.); vec3 c=mix(uC,uA,smoothstep(.02,.6,d.y)); c=mix(c,uB,pow(s,5.)*.75*smoothstep(.75,.0,d.y)+.25*smoothstep(.16,0.,abs(d.y))); c+=vec3(1.,.86,.62)*(pow(s,900.)*3.+pow(s,60.)*.25); gl_FragColor=vec4(c,1.);
+    fragmentShader: `varying vec3 vD; uniform vec3 uA,uB,uC,uSun; uniform float uTime;
+float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ float v=0.,a=.5; for(int i=0;i<5;i++){ v+=a*n3(p); p=p*2.07+vec3(3.1,1.7,9.2); a*=.5; } return v; }
+float cov(vec2 p){ vec3 q=vec3(p,uTime*.004); float b=fbm(q*1.1); float d=fbm(q*2.6+b*1.8); return b*.62+d*.5; }
+void main(){ vec3 d=normalize(vD); float s=max(dot(d,uSun),0.); float y=max(d.y,0.); vec3 c=mix(uC,uA,smoothstep(.0,.5,y)); c=mix(c,uB,pow(s,4.)*.7*smoothstep(.8,.0,y)+.42*smoothstep(.2,0.,abs(d.y)));
+ vec2 p=d.xz/(y+.16)*.62; float k=cov(p); vec2 sd=normalize(uSun.xz)*.16; float l=cov(p+sd); float m=smoothstep(.50,.70,k)*smoothstep(.015,.12,d.y); float lit=clamp((k-l)*4.5+.5,0.,1.); vec3 cl=mix(vec3(.30,.36,.46),vec3(1.12,.86,.62),lit); cl=mix(cl,vec3(1.3,1.0,.68),pow(s,6.)*.6); c=mix(c,cl,m*.88);
+ float st=smoothstep(.55,.8,fbm(vec3(d.x*3.,d.y*26.,d.z*3.))); c=mix(c,vec3(1.05,.74,.5),st*.35*smoothstep(.02,.1,d.y)*smoothstep(.34,.12,d.y));
+ c+=vec3(1.,.82,.55)*(pow(s,900.)*4.+pow(s,40.)*.35)*(1.-m*.55); gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }` });

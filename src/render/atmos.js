@@ -6,8 +6,8 @@ const c = (r, g, b) => new THREE.Color(r, g, b);
 const KEYS = [
   [0.00, { ice: c(.07, .50, .56), top: c(.62, 1.0, 1.02), amb: c(.15, .26, .31), bounce: c(.08, .12, .15), fog: c(.045, .20, .24), deep: c(.008, .06, .095) }],
   [0.60, { ice: c(.08, .46, .58), top: c(.60, .92, 1.04), amb: c(.15, .24, .31), bounce: c(.08, .11, .15), fog: c(.05, .17, .235), deep: c(.010, .05, .095) }],
-  [0.84, { ice: c(.30, .22, .60), top: c(.72, .52, .95), amb: c(.17, .15, .28), bounce: c(.09, .08, .14), fog: c(.12, .085, .22), deep: c(.02, .016, .065) }],
-  [0.96, { ice: c(.12, .08, .28), top: c(.30, .22, .50), amb: c(.09, .08, .17), bounce: c(.05, .05, .09), fog: c(.05, .035, .11), deep: c(.01, .008, .035) }],
+  [0.84, { ice: c(.50, .20, .30), top: c(1.10, .60, .56), amb: c(.18, .14, .26), bounce: c(.11, .08, .12), fog: c(.23, .095, .115), deep: c(.02, .016, .065) }],
+  [0.96, { ice: c(.24, .07, .17), top: c(.52, .24, .30), amb: c(.10, .08, .16), bounce: c(.06, .05, .08), fog: c(.10, .034, .07), deep: c(.01, .008, .035) }],
   [1.00, { ice: c(.020, .026, .065), top: c(.05, .055, .12), amb: c(.055, .062, .11), bounce: c(.03, .034, .06), fog: c(.010, .013, .03), deep: c(.003, .004, .012) }],
 ];
 const cur = { ice: c(0, 0, 0), top: c(0, 0, 0), amb: c(0, 0, 0), bounce: c(0, 0, 0), fog: c(0, 0, 0), deep: c(0, 0, 0) }, tmp = c(0, 0, 0);
@@ -25,7 +25,7 @@ export function setClock(t, camY, dt = 1) {
   U.uFogD.value = damp(U.uFogD.value, 0.021 + dp * 0.012, 2, dt); U.uOut.value = 0;
 }
 export function setCrown(hour) { // the towns on the peaks, late afternoon
-  U.uOut.value = 1; U.uTop.value.setRGB(1.25, .80, .48); U.uAmb.value.setRGB(.20, .30, .48); U.uBounce.value.setRGB(.15, .19, .29); U.uFog.value.setRGB(.42, .53, .63); U.uFogD.value = 0.0034; U.uIce.value.setRGB(.10, .62, .66); U.uDeep.value.setRGB(.01, .10, .15); U.uPulse.value = 0;
+  U.uOut.value = 1; U.uTop.value.setRGB(1.75, 1.12, .62); U.uAmb.value.setRGB(.17, .26, .42); U.uBounce.value.setRGB(.13, .15, .22); U.uFog.value.setRGB(.36, .47, .60); U.uWarm.value.setRGB(.95, .70, .46); U.uFogD.value = 0.00062; U.uIce.value.setRGB(.10, .62, .66); U.uDeep.value.setRGB(.01, .10, .15); U.uPulse.value = 0;
 }
 const HUE = { gold: [1.0, .56, .20], green: [.25, .95, .62], fire: [1, .42, .12], white: [.8, .9, 1], flash: [1, .75, .45] };
 // Pick the lamps that matter from here and fade them in and out so nothing pops.

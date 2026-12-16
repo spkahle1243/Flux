@@ -1,0 +1,3 @@
+// What a frame costs: draw calls, triangles, and how long each place takes to build.
+import { start } from './play.mjs'; const g = await start();
+console.log(await g.ev(() => { document.querySelector('#title .btn').click(); I.free = true; const R = FLUX.app.R; R.info.autoReset = false; const out = {}; const m = (k) => { R.info.reset(); FLUX.app.world.render(R, 0.016); out[k] = { calls: R.info.render.calls, tris: R.info.render.triangles }; }; step(0.4); m('home'); let t = performance.now(); FLUX.app.descend(); out.descendMs = Math.round(performance.now() - t); step(0.4); m('city'); const p = FLUX.app.world.player; p.x = 15; p.z = 60; p.y = 0; p.yaw = 1.5; step(0.4); m('gorge'); return JSON.stringify(out, null, 1); })); await g.b.close();

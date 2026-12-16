@@ -4,8 +4,9 @@ import { CITY, PLACES } from '../data/places.js';
 import { Grid, CELL, K, DX, DZ } from './grid.js';
 import { rng, hash, noise3, clamp } from '../core/math.js';
 
+export const ROOF = 10.6; // street fronts stop here and the gables begin
 export const LEVEL = {
-  [K.FIRN]: { y: 10, h: 5.6 }, [K.HIGH]: { y: 0, h: 11 }, [K.UNDER]: { y: -9, h: 8 }, [K.HEARTH]: { y: -14, h: 15 },
+  [K.FIRN]: { y: 10, h: 5.6 }, [K.HIGH]: { y: 0, h: 31 }, [K.UNDER]: { y: -9, h: 8 }, [K.HEARTH]: { y: -14, h: 24 },
 };
 const CH = { ':': K.FIRN, '.': K.HIGH, '_': K.UNDER, '=': K.HEARTH };
 const rowKind = (z) => (z < 7 ? K.FIRN : z < 26 ? K.HIGH : z < 37 ? K.UNDER : K.HEARTH);
@@ -24,14 +25,15 @@ export function layCity({ seed = 1, day = 1, flux = 'normal' } = {}) {
   let sealId = 0; const sealOf = {};
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
     const ch = c(x, z), i = g.i(x, z); let k = K.ICE, y = 0, h = 4;
-    if (CH[ch] !== undefined) { k = CH[ch]; y = LEVEL[k].y; h = LEVEL[k].h; }
+    if (CH[ch] !== undefined) { k = CH[ch]; y = LEVEL[k].y; h = LEVEL[k].h; if (k === K.UNDER && z >= 28 && z <= 35) h = z < 33 ? 40 : 24; }
+    else if (ch === '~') g.gulf[i] = 1;
     else if (ch >= '1' && ch <= '6') { if (openGroups[ch]) { k = rowKind(z); y = LEVEL[k].y; h = 4.2; } }
     else if (ch === '!') { y = LEVEL[K.UNDER].y; h = 6; if (flux === 'long') k = K.UNDER; }
     else if (ch === '?') { const left = sealOf[g.i(x - 1, z)]; const id = left || ++sealId; sealOf[i] = id; (out.sealed[id] ||= { cells: [], open: false }).cells.push(i); y = LEVEL[rowKind(z)].y; h = 3.4; (out.sealOf ||= {})[i] = id; }
-    else if (ch === '&') { k = rowKind(z); y = LEVEL[k].y + 4.6; h = LEVEL[k].h - 4.6; }
-    else if ('@%*$'.includes(ch)) { k = rowKind(z); y = LEVEL[k].y; h = ch === '*' ? 11 : LEVEL[k].h; out.exits.push({ ch, i, x: g.cx(i), z: g.cz(i), y }); }
+    else if (ch === '&') { k = rowKind(z); y = LEVEL[k].y + 4.6; h = (k === K.UNDER ? 40 : LEVEL[k].h) - 4.6; }
+    else if ('@%*$'.includes(ch)) { k = rowKind(z); y = LEVEL[k].y; h = LEVEL[k].h; out.exits.push({ ch, i, x: g.cx(i), z: g.cz(i), y }); }
     else if (ch === '/') k = K.TUNNEL;
-    else if (isB(ch)) { const L = ch.toUpperCase(); k = rowKind(z); y = LEVEL[k].y; h = k === K.FIRN ? 3.3 : 4.4; g.bld[i] = L; (out.places[L] ||= { key: L, ...PLACES[L], cells: [], doors: [] }).cells.push(i); }
+    else if (isB(ch)) { const L = ch.toUpperCase(); k = rowKind(z); y = LEVEL[k].y; h = k === K.FIRN ? 3.3 : 4.4; if (k === K.HIGH) { g.roof[i] = y + ROOF; g.sky[i] = y + LEVEL[k].h; } g.bld[i] = L; (out.places[L] ||= { key: L, ...PLACES[L], cells: [], doors: [] }).cells.push(i); }
     g.kind[i] = k; g.floor[i] = y; g.ceil[i] = y + h;
   }
   // Stairs: straighten each vertical run between the floors at its two ends.
@@ -41,8 +43,8 @@ export function layCity({ seed = 1, day = 1, flux = 'normal' } = {}) {
     const a = g.floor[g.i(x, z - 1)], b = g.floor[g.i(x, e + 1)], n = e - z + 1;
     for (let q = z; q <= e; q++) {
       const i = g.i(x, q), h0 = a + (b - a) * ((q - z) / n), h1 = a + (b - a) * ((q - z + 1) / n);
-      g.ramp[i] = { axis: 'z', h0, h1 }; g.floor[i] = (h0 + h1) / 2; g.ceil[i] = Math.max(h0, h1) + (z > 20 && z < 26 ? 11 + (q - z) * 0.6 : 5);
-      if (z > 20 && z < 26) g.ceil[i] = Math.min(g.ceil[i], 11);
+      g.ramp[i] = { axis: 'z', h0, h1 }; g.floor[i] = (h0 + h1) / 2; g.ceil[i] = Math.max(h0, h1) + (z > 20 && z < 26 ? 31 : 5);
+      if (z > 20 && z < 26) g.ceil[i] = 31 - (q - z) * 2.5;
     }
   }
   // Building walls and doorways.
@@ -52,7 +54,7 @@ export function layCity({ seed = 1, day = 1, flux = 'normal' } = {}) {
       const nx = x + DX[d], nz = z + DZ[d], n = c(nx, nz);
       if (n.toUpperCase() === p.key || n === '#') continue;
       const ni = g.i(nx, nz), y = g.floor[i];
-      const top = g.kind[i] === K.FIRN ? y + 3.5 : y + LEVEL[g.kind[i]].h;
+      const top = g.kind[i] === K.FIRN ? y + 3.5 : g.kind[i] === K.HIGH ? y + ROOF : y + LEVEL[g.kind[i]].h;
       const mx = (x + 0.5 + DX[d] * 0.5) * CELL, mz = (z + 0.5 + DZ[d] * 0.5) * CELL;
       const seg = (a, b, y0, y1) => (DX[d] ? g.addBox(mx - 0.16, y0, mz + a, mx + 0.16, y1, mz + b, 'bld') : g.addBox(mx + a, y0, mz - 0.16, mx + b, y1, mz + 0.16, 'bld'));
       if (door && n !== '?') {
@@ -120,13 +122,17 @@ export function layCity({ seed = 1, day = 1, flux = 'normal' } = {}) {
   }
   for (const s of Object.values(out.sealed)) s.cells.forEach((i) => out.piles.push({ id: 'p' + out.piles.length, i, x: g.cx(i), z: g.cz(i), y: g.floor[i], table: 'sealed', layer: rowKind(Math.floor(i / W)), tag: 'sealed' }));
 
+  // Fire in front of the temple.
+  for (const [x, z] of [[58, 127], [82, 127], [54.5, 137], [85.5, 137], [62, 117.5], [78, 117.5]]) out.lamps.push({ x, y: z > 130 ? 7.5 : -6, z, hue: 'fire', pow: 1.5, r: z > 130 ? 24 : 17, kind: 'fire' });
+  out.lamps.push({ x: 70, y: 2, z: 127, hue: 'fire', pow: 1.1, r: 26, kind: 'none', steady: true }, { x: 70, y: 17, z: 124, hue: 'fire', pow: 0.9, r: 30, kind: 'none', steady: true });
+  for (const [x, z] of [[58, 127], [82, 127], [62, 117.5], [78, 117.5]]) g.addBox(x - 0.9, -9, z - 0.9, x + 0.9, -7, z + 0.9, 'prop');
   // Street furniture and lamps, against walls and out of the middle of the road.
   for (let i = 0; i < W * H; i++) {
     const k = g.kind[i]; if (k === K.ICE || k === K.TUNNEL || k === K.HEARTH) continue;
     const x = i % W, z = Math.floor(i / W), ch = c(x, z), h0 = hash(i, 77, 1);
     if (g.bld[i]) { if (ch === ch.toLowerCase() || h0 < 0.5) out.lamps.push({ x: g.cx(i), y: g.ceil[i] - 0.9, z: g.cz(i), hue: 'gold', pow: k === K.UNDER ? 1.0 : 1.35, kind: 'hang' }); continue; }
     if (out.doors.includes(i) || ch === '&' || out.exits.some((e) => e.i === i)) continue;
-    const ds = [0, 1, 2, 3].filter((d) => { const n = c(x + DX[d], z + DZ[d]); return n === '#' || (isB(n) && g.walls.has(i + ',' + d)); });
+    const ds = [0, 1, 2, 3].filter((d) => { const n = c(x + DX[d], z + DZ[d]); return n === '#' || n === '~' || (isB(n) && g.walls.has(i + ',' + d)); });
     if (!ds.length) continue;
     const d = ds[Math.floor(hash(i, 7, 4) * ds.length)], px = g.cx(i) + DX[d] * 1.45, pz = g.cz(i) + DZ[d] * 1.45;
     if (h0 < 0.2) {

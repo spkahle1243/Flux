@@ -17,6 +17,9 @@ export class Grid {
     this.stress = new Float32Array(n);
     this.brace = new Float32Array(n);
     this.raise = new Float32Array(n);
+    this.roof = new Float32Array(n);       // top of a building, for shots that fly over it
+    this.sky = new Float32Array(n);
+    this.gulf = new Uint8Array(n);         // the gorge: nothing there but air
     this.blocked = new Uint8Array(n);      // a tunnel shut by a collapse
     this.walls = new Set();                // "i,dir" edges that cannot be walked through
     this.cellBoxes = Array.from({ length: n }, () => []);
@@ -63,10 +66,11 @@ export class Grid {
   // What a point is inside of: null for air, or 'ice' | 'floor' | 'ceil' | 'wall'.
   solid(x, y, z) {
     const i = this.at(x, z);
-    if (i < 0 || this.kind[i] === K.ICE) return 'ice';
+    if (i < 0) return 'ice';
+    if (this.kind[i] === K.ICE) return this.gulf[i] && y > -0.2 ? 'gulf' : 'ice';
     if (this.blocked[i] && y < this.floor[i] + 3.4) return 'rubble';
     if (y < this.floorAt(x, z)) return 'floor';
-    if (y > this.ceil[i]) return 'ceil';
+    if (y > this.ceil[i]) { if (this.roof[i] && y > this.roof[i] && y < this.sky[i]) return null; return 'ceil'; }
     for (const b of this.cellBoxes[i]) if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1) return 'wall';
     return null;
   }
