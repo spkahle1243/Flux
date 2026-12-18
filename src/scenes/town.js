@@ -69,7 +69,7 @@ export class Town {
   constructor(seed = 5) {
     this.r = rng(seed); this.decks = []; this.obs = []; this.cells = new Map(); this.zones = new Map(); this.zoneList = []; this.count = {}; this.houses = []; this.props = []; this.trees = []; this.pois = [];
     for (const p of PLAZAS) { let v = 0, n = 0; for (let a = 0; a < 6.28; a += 0.5) for (const d of [0, p.r * 0.5, p.r]) { v += baseH(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d); n++; } p.y = v / n + (p.walls ? 1 : 0); }
-    this.smoothGrid(); this.lay(); this.landmarks(); this.place(); this.locks = makeLocks(this); this.plan(); this.dress(); this.forest();
+    this.smoothGrid(); this.lay(); this.landmarks(); this.place(); this.locks = makeLocks(this); this.plan(); this.highways(); this.dress(); this.forest();
   }
   // a softened copy of the land, so streets ride it instead of every bump
   smoothGrid() {
@@ -105,7 +105,27 @@ export class Town {
   idx(a, v) { let lo = 0, hi = a.length - 2; if (v <= a[0]) return 0; if (v >= a[hi + 1]) return hi; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m] <= v) lo = m; else hi = m - 1; } return lo; }
   terrain(x, z) { const X = this.X, Z = this.Z, i = this.idx(X, x), j = this.idx(Z, z), NX = X.length, fx = Math.max(0, Math.min(1, (x - X[i]) / (X[i + 1] - X[i]))), fz = Math.max(0, Math.min(1, (z - Z[j]) / (Z[j + 1] - Z[j]))), h = this.hg, a = h[j * NX + i], b = h[j * NX + i + 1], c = h[(j + 1) * NX + i + 1], d = h[(j + 1) * NX + i]; return fz > fx ? a + (c - d) * fx + (d - a) * fz : a + (b - a) * fx + (c - b) * fz; }
   ground(x, z, y = 1e9) { const zn = this.zonesAt(x, z, 0)[0]; if (zn) return this.floorIn(zn, x, z, y); let g = this.terrain(x, z); for (const q of this.zonesAt(x, z, 3.2)) g = Math.max(g, this.stoop(q.h, x, z)); if (Math.abs(x - XR) < 26 && Math.abs(z - ZB) < 15 && g < ICE_Y) g = ICE_Y; for (const d of this.decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y > d.y - 1.3) g = Math.max(g, d.y); return y < 1e8 ? this.tops(x, z, y, g) : g; }
-  tops(x, z, y, g) { for (const o of this.near(x, z)) { if (o.circle || o.y1 > y || o.y1 <= g || o.y1 - o.y0 > 30) continue; const dx = x - o.x, dz = z - o.z; if (Math.abs(dx * o.c - dz * o.s) < o.hw && Math.abs(dx * o.s + dz * o.c) < o.hd) g = o.y1; } return g; } // you can stand on what is low enough to climb
+  tops(x, z, y, g) { for (const o of this.near(x, z)) { if (o.house && o.roof) { const [lx, lz] = this.local(o, x, z), q = this.roofAt(o, lx, lz); if (q !== null && q <= y && q > g) g = q; continue; } if (o.plank) { const dx = x - o.x, dz = z - o.z, u = dx * o.c - dz * o.s, v = dx * o.s + dz * o.c; if (Math.abs(u) < o.hw + 0.05 && Math.abs(v) < o.hd) { const q = o.tilt[0] + (o.tilt[1] - o.tilt[0]) * (v / o.hd + 1) / 2 + 0.05; if (q <= y && q > g) g = q; } continue; } if (o.circle || o.y1 > y || o.y1 <= g || o.y1 - o.y0 > 30) continue; const dx = x - o.x, dz = z - o.z; if (Math.abs(dx * o.c - dz * o.s) < o.hw && Math.abs(dx * o.s + dz * o.c) < o.hd) g = o.y1; } return g; } // you can stand on what is low enough to climb
+  // ---- roofs and walls: what you can climb ----
+  roofAt(o, lx, lz) { const R = o.roof; if (!R) return null; const along = R.g ? lx : lz, across = R.g ? lz : lx, ext = (R.g ? 4 * o.deep : 4 * o.b) / 2 + R.ro + 0.1, d = R.half - Math.abs(along); if (Math.abs(across) > ext || d < -0.8 * R.sz) return null; return Math.min(o.top + R.sy * (-0.18 + ((d / R.sz + 0.85) * 5.08) / 4.85), o.top + 4.9 * R.sy) + 0.08; }
+  roofUnder(x, z, y) { for (const o of this.near(x, z)) if (o.house && o.roof) { const [lx, lz] = this.local(o, x, z), q = this.roofAt(o, lx, lz); if (q !== null && Math.abs(q - y) < 0.25) return o; } return null; }
+  // the nearest climbable wall face within reach: which house, which side, where along it
+  wall(x, y, z, maxd = 0.8) { let best = null; for (const o of this.near(x, z)) { if (!o.house || !o.climb || y < o.y - 0.6 || y > o.top + 0.2) continue; const [lx, lz] = this.local(o, x, z), W = 4 * o.b, D = 4 * o.deep;
+      for (let s = 0; s < 4; s++) { const [nx, nz, Lk, , tx, tz] = SIDES[s], hy = y + 1.2, f = hy < o.y + 4.2 ? 0 : Math.min(o.up, 1 + Math.floor((hy - o.y - 4.2) / 3.2)), off = o.jet * f, half = (nx ? W : D) / 2 + off, len = (Lk === 'W' ? W : D) / 2 + off, dist = lx * nx + lz * nz - half, u = lx * tx + lz * tz;
+        if (dist > -0.1 && dist < maxd && Math.abs(u) < len - 0.2 && (!best || dist < best.dist)) best = { o, s, u, dist, half, len, off }; } } return best; }
+  wallPlane(o, s, y) { const [nx, , Lk] = SIDES[s], hy = y + 1.2, f = hy < o.y + 4.2 ? 0 : Math.min(o.up, 1 + Math.floor((hy - o.y - 4.2) / 3.2)), off = o.jet * f, W = 4 * o.b, D = 4 * o.deep; return { half: (nx ? W : D) / 2 + off, len: (Lk === 'W' ? W : D) / 2 + off }; }
+  // ladders up the taller buildings, and planks laid between roofs that nearly touch: the rooftop highways
+  highways() {
+    const r = rng(77); this.ladders = []; this.planks = [];
+    for (const h of this.houses) { if (!h.climb || h.up < 1) continue; const tall = h.kind === 'warehouse' || h.kind === 'tower' || h.kind === 'hall'; if (r() > (tall ? 0.55 : 0.12)) continue;
+      for (const s of [1, 3, 2]) { const [nx, nz, Lk, , tx, tz] = SIDES[s], W = 4 * h.b, D = 4 * h.deep, L = Lk === 'W' ? W : D, u = (r() - 0.5) * (L - 2.5), half = (nx ? W : D) / 2, lx = nx * (half + 0.9) + tx * u, lz = nz * (half + 0.9) + tz * u, [x, z] = this.world(h, lx, lz); if (this.solid(x, this.H(x, z) + 1, z) || Math.abs(this.H(x, z) - h.y) > 0.8) continue; this.ladders.push({ h, s, u }); (h.ladders ||= []).push({ s, u }); break; } }
+    for (const h of this.houses) { if (!h.roof || this.planks.length > 60) continue;
+      for (let s = 0; s < 4; s++) { const [nx, nz, Lk, , tx, tz] = SIDES[s], W = 4 * h.b, D = 4 * h.deep, ro = h.roof.ro, half = (nx ? W : D) / 2 + ro, L = (Lk === 'W' ? W : D) + 2 * ro;
+        for (const k of [-0.25, 0.25]) { const u = k * L, l0 = [nx * (half - 0.3) + tx * u, nz * (half - 0.3) + tz * u], y0 = this.roofAt(h, l0[0], l0[1]); if (y0 === null || y0 - h.top > 0.9) continue; const [x0, z0] = this.world(h, ...l0), wn = [nx * h.c + nz * h.s, -nx * h.s + nz * h.c];
+          for (let d = 1.4; d < 7; d += 0.2) { const x1 = x0 + wn[0] * d, z1 = z0 + wn[1] * d, o2 = this.roofUnderAny(x1, z1, h); if (!o2) continue; const [qx, qz] = this.local(o2, x1, z1), y1 = this.roofAt(o2, qx, qz); if (Math.abs(y1 - y0) > 1.8 || y1 - o2.top > 0.9 || d < 1.8) break; const x2 = x1 + wn[0] * 0.3, z2 = z1 + wn[1] * 0.3;
+            if (!this.planks.some((p) => Math.hypot(p.x0 - x0, p.z0 - z0) < 6 || Math.hypot(p.x1 - x0, p.z1 - z0) < 6)) { this.planks.push({ x0, z0, y0, x1: x2, z1: z2, y1 }); const mx = (x0 + x2) / 2, mz = (z0 + z2) / 2, len = Math.hypot(x2 - x0, z2 - z0) / 2, yaw = Math.atan2(wn[0], wn[1]); this.block({ x: mx, z: mz, yaw, hw: 0.28, hd: len, y0: Math.min(y0, y1) - 0.12, y1: (y0 + y1) / 2 + 0.02, plank: true, tilt: [y0, y1] }); } break; } } } }
+  }
+  roofUnderAny(x, z, not) { for (const o of this.near(x, z)) if (o.house && o.roof && o.x !== not.x) { const [lx, lz] = this.local(o, x, z); if (this.roofAt(o, lx, lz) !== null) return o; } return null; }
   // ---- inside buildings ----
   zonesAt(x, z, m) { const L = this.zones.get(Math.floor(x / 8) + ',' + Math.floor(z / 8)); if (!L) return []; const o = []; for (const q of L) { const dx = x - q.x, dz = z - q.z, u = dx * q.c - dz * q.s, v = dx * q.s + dz * q.c; if (Math.abs(u) < q.hw + m && Math.abs(v) < q.hd + m) o.push(q); } return o; }
   local(h, x, z) { const dx = x - h.x, dz = z - h.z; return [dx * h.c - dz * h.s, dx * h.s + dz * h.c]; }
@@ -127,7 +147,7 @@ export class Town {
       const [nx, nz, Lk] = SIDES[s], half = (nx ? W0 : D0) / 2 + fl.o, len = (Lk === 'W' ? W0 : D0) / 2 + fl.o, c = half - 0.185, T = (u) => (s === 0 || s === 3 ? u : -u), gaps = fl.wall[s].filter((w) => w[4] === 'door' || w[4] === 'arc').map(([a, b]) => [Math.min(T(a), T(b)), Math.max(T(a), T(b))]).sort((p, q) => p[0] - q[0]);
       let u = -len; for (const [a, b] of gaps.concat([[len, len]])) { if (a - u > 0.05) { const m = (u + a) / 2, hl = (a - u) / 2; if (nz) box(m, nz * c, hl, 0.535, fl.y - 0.3, fl.y + fl.H); else box(nx * c, m, 0.535, hl, fl.y - 0.3, fl.y + fl.H); } u = Math.max(u, b); }
     }
-    const last = P.floors[P.floors.length - 1], top = last.y + last.H, roofTop = h.y + G + F * h.up + 8; box(0, 0, W0 / 2 + om + 0.3, D0 / 2 + om + 0.3, top + 0.02, roofTop);
+    const last = P.floors[P.floors.length - 1], top = last.y + last.H, roofTop = h.top + 0.05; box(0, 0, W0 / 2 + om + 0.3, D0 / 2 + om + 0.3, top + 0.02, roofTop);
     for (const fl of P.floors) { for (const p of fl.parts) { const g0 = p.door - 0.62, g1 = p.door + 0.62; for (const [a, b] of [[p.a, g0], [g1, p.b]]) if (b - a > 0.05) { if (p.axis === 'z') box((a + b) / 2, p.at, (b - a) / 2, 0.09, fl.y, fl.y + fl.H); else box(p.at, (a + b) / 2, 0.09, (b - a) / 2, fl.y, fl.y + fl.H); } }
       }
     for (const [x, z] of P.posts) { const [wx, wz] = this.world(h, x, z); this.block({ x: wx, z: wz, r: 0.28, circle: true, y0: h.y, y1: h.y + G }); }
@@ -145,7 +165,7 @@ export class Town {
       b.x = o.x + u * o.c + v * o.s; b.z = o.z - u * o.s + v * o.c; }
   }
   move(b, dx, dz) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2)), r = b.r || 0.32; for (let k = 0; k < n; k++) { const px = b.x, pz = b.z; b.x += dx / n; b.z += dz / n; this.push(b, r, b.y + 0.35, b.y + 1.7); const g = this.ground(b.x, b.z, b.y + 0.6); if (g - b.y > 0.7) { b.x = px; b.z = pz; } } }
-  solid(x, y, z) { if (y < this.ground(x, z, y + 0.4) - 0.05) return true; for (const o of this.near(x, z)) { if (y < o.y0 || y > o.y1) continue; const dx = x - o.x, dz = z - o.z; if (o.circle ? Math.hypot(dx, dz) < o.r : Math.abs(dx * o.c - dz * o.s) < o.hw && Math.abs(dx * o.s + dz * o.c) < o.hd) return true; } return false; }
+  solid(x, y, z) { if (y < this.ground(x, z, y + 0.4) - 0.05) return true; for (const o of this.near(x, z)) { if (o.house && o.roof && y > o.top - 0.3) { const [lx, lz] = this.local(o, x, z), q = this.roofAt(o, lx, lz); if (q !== null && y < q - 0.05) return true; } if (y < o.y0 || y > o.y1) continue; const dx = x - o.x, dz = z - o.z; if (o.circle ? Math.hypot(dx, dz) < o.r : Math.abs(dx * o.c - dz * o.s) < o.hw && Math.abs(dx * o.s + dz * o.c) < o.hd) return true; } return false; }
   ray(x, y, z, dx, dy, dz, max, step = 0.15) { let t = 0; while (t < max) { t = Math.min(max, t + step); if (this.solid(x + dx * t, y + dy * t, z + dz * t)) return { t }; } return null; }
   // ---- landmarks first, so the houses make room for them ----
   landmarks() {
@@ -170,7 +190,7 @@ export class Town {
     for (const [px, pz] of pts) { const st = this.street(px, pz); if (st.d < st.hw + 0.35) return false; if (Math.abs(px - RIVER(pz)) < 25) return false; for (const p of PLAZAS) if (Math.hypot(px - p.x, pz - p.z) < p.r + (p.walls ? 6 : 1)) return false; const g = this.H(px, pz); lo = Math.min(lo, g); hi = Math.max(hi, g); }
     if (hi - h.y > 3.5 || h.y - lo > 4.2 || hi - lo > 6) return false;
     for (const o of this.near(x, z).concat(...[[-1, 0], [1, 0], [0, -1], [0, 1]].map(([a, b]) => this.near(x + a * 8, z + b * 8)))) {
-      if (o.house) { if (Math.hypot(o.x - x, o.z - z) > o.R + h.R) continue; if (overlap(o, h)) return false; } else if (o.circle && o.r < 30 && Math.hypot(o.x - x, o.z - z) < o.r + h.R * 0.75) return false; else if (!o.circle && !o.house && Math.hypot(o.x - x, o.z - z) < o.R + h.R && overlap(o, h)) return false;
+      if (o.house) { if (Math.hypot(o.x - x, o.z - z) > o.R + h.R) continue; if (overlap({ x: o.x, z: o.z, c: o.c, s: o.s, hw: o.W / 2, hd: o.D / 2 }, h)) return false; } else if (o.circle && o.r < 30 && Math.hypot(o.x - x, o.z - z) < o.r + h.R * 0.75) return false; else if (!o.circle && !o.house && Math.hypot(o.x - x, o.z - z) < o.R + h.R && overlap(o, h)) return false;
     }
     return true;
   }
@@ -206,12 +226,14 @@ export class Town {
     if (h.enter) { let doors = 0; h.bays.forEach((L, sd) => L.forEach((k, i) => { if (k !== 'door' && k !== 'arc') return; const [nx, nz, , , tx, tz] = SIDES[sd], Ln = sd % 2 ? D : W, u = -Ln / 2 + 4 * (i + 0.5), half = (nx ? W : D) / 2, lx = nx * (half + 1.5) + tx * u, lz = nz * (half + 1.5) + tz * u, g = this.H(x + lx * c + lz * s_, z - lx * s_ + lz * c), drop = y - g; if (g > y + 0.25 || drop > 1.9) { L[i] = sd === 0 && k === 'door' ? 'closed' : 'win'; return; } doors++; if (drop > 0.12) h.stoops.push({ sd, u, w: k === 'arc' ? 1.5 : 1.05, drop }); })); if (!doors) h.enter = false; }
     if (!h.enter) h.bays = h.bays.map((L) => L.map((k) => (k === 'door' ? 'closed' : k === 'arc' ? 'win' : k)));
     h.U = { timber: [['u_timber', 'u_timberx', 'u_timberk', 'u_twin'][Math.floor(r() * 4)], r() < 0.5 ? 'u_twin' : 'u_timberx'], plaster: [r() < 0.5 ? 'u_plaster' : 'u_plaster1', 'u_plaster1'], stone: ['u_stone', 'u_stone'] }[style]; h.oriel = style === 'timber' && b > 1 && r() < 0.3 ? 1 : -1;
+    h.jet = style === 'timber' ? 0.38 : 0; h.top = h.y + 4.2 + 3.2 * h.up; { const ro = h.jet * h.up, half = (h.gable ? W + 2 * ro : D + 2 * ro) / 2, sz = half / 4; h.roof = h.ruin ? null : { g: h.gable, half, sz, sy: sz * (ward === 'quay' ? 0.9 : 1.08), ro }; }
+    h.climb = !h.ruin && !h.sheath; // ice-glazed walls give no grip
     h.R = Math.hypot(h.W, h.D) / 2; h.hw = h.W / 2; h.hd = h.D / 2; return h;
 
   }
   place() {
     const r = this.r; let tries = 0;
-    const put = (h) => { tries++; if (!this.fits(h)) return false; h.house = true; h.y0 = h.y - 8; h.y1 = h.y + 4.2 + 3.2 * h.up + (h.ruin ? 0 : 5.5 + 2.5 * (h.deep - 2)); this.houses.push(h); this.count[h.kind] = (this.count[h.kind] || 0) + 1; if (h.enter) this.enter(h); else this.block(h); return true; };
+    const put = (h) => { tries++; if (!this.fits(h)) return false; h.house = true; h.y0 = h.y - 8; h.y1 = h.y + 4.2 + 3.2 * h.up + (h.ruin ? 0 : 5.5 + 2.5 * (h.deep - 2)); this.houses.push(h); this.count[h.kind] = (this.count[h.kind] || 0) + 1; if (h.enter) this.enter(h); else this.block(Object.assign({}, h, { hw: 2 * h.b + 0.15, hd: 2 * h.deep + 0.15, y1: h.top + 0.05, solidHouse: true })); return true; };
     for (const st of this.streets) for (const side of [-1, 1]) {
       let s = r() * 3; const len = st.p.length * 2;
       while (s < len - 3) {

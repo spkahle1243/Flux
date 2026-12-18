@@ -28,3 +28,15 @@ No stored animation: every frame is posed from how the body is moving, after Dav
 ## The camera
 
 A boom over the right shoulder. It follows quickly side to side and softly up and down, so jumps and stairs don't jolt it. It pulls in at once when something is in the way and eases back out. It widens slightly at sprint speed and in a slide, tilts a hair into hard turns, and shortens indoors.
+
+## Climbing (December)
+
+Assassin's Creed is the model: climbing and running are one system, quick to go up and just as easy to come down. Every move is still a believable reach, not a float.
+
+- **Any house wall with a grip is climbable**: stone, timber, windows and sills. Walls glazed with ice in the Ice Quarter are not, and a ruin has nothing to climb to. You can see which is which.
+- **Getting on.** Jump at a wall, sprint into it, or hit it in mid-air while pushing toward it. From the ground you run a couple of metres up it first.
+- **On the wall.** W climbs, hand over hand, at 2.3 m/s, or 3.1 m/s with Shift. A and D shimmy along, round corners and onto the next face. S climbs down. Space leaps about 1.5 m up, or sideways if you're pushing along the wall. Pull away and press Space to kick off backwards. C lets go.
+- **Over the top.** Reach the eaves and you pull yourself onto the roof. Roofs are walkable all the way to the ridge.
+- **Parkour down.** On a roof, C (or roll) at the edge hangs you off the eaves, ready to climb down.
+- **Rooftop highways.** About 30 tall buildings have ladders (the fastest way up, 3.4 m/s). Planks bridge a few lanes where the roofs nearly meet. Carts, crates and low walls still give you a boost, as in Assassin's Creed II.
+- **Tuning the lean.** The body's lean now runs through critically damped springs with small targets, and the bank follows how fast the run is actually turning. When the body swings round to face a new direction, that no longer counts as a turn.

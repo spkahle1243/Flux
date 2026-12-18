@@ -10,7 +10,9 @@ export const MOVE = {
   slideBoost: 7.8, slideFriction: 5.5, slideMin: 2.7, slideMax: 1.0,
   rollTime: 0.55, rollSpeed: 7.2, rollCool: 0.35,
   reach: 1.95, mantleMin: 0.55,
+  climbUp: 2.3, climbFast: 3.1, climbDown: 2.1, climbSide: 1.7, ladder: 3.4, leap: 1.5, wallRun: 1.6, // AC-style: quick, but every move a real reach
 };
+import { SIDES } from '../scenes/interior.js';
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const toward = (v, t, d) => (v < t ? Math.min(t, v + d) : Math.max(t, v - d));
 export class Mover {
@@ -33,6 +35,10 @@ export class Mover {
     if (i.crouch) { if (b.state === 'move' && !b.air && this.speed > 5.2) { b.state = 'slide'; b.t = 0; const s = Math.max(this.speed, M.slideBoost), f = Math.atan2(b.vx, b.vz); b.vx = Math.sin(f) * s; b.vz = Math.cos(f) * s; b.ev.push('slide'); b.wantC = false; } else if (b.state === 'slide') b.state = 'move'; else b.wantC = !b.wantC; }
     if (i.run && b.wantC && want > 0.1) b.wantC = false; // sprinting stands you up
     if (i.dodge && !b.air && b.cool <= 0 && (b.state === 'move' || b.state === 'slide')) { b.state = 'roll'; b.t = 0; b.rdx = dx; b.rdz = dz; b.face = Math.atan2(-dx, -dz); b.ev.push('roll'); }
+    // ---- on a wall ----
+    if (b.state === 'climb') { this.climb(dt, i, dx, dz, want); this.track(dt, ox, oz, of); return b; }
+    // parkour down: crouch (or dodge) at the edge of a roof hangs you off the eaves
+    if ((i.crouch || i.dodge) && !b.air && b.state === 'move') { const o = w.roofUnder(b.x, b.z, b.y); if (o) { const fx = want > 0.1 ? dx : -Math.sin(b.face), fz = want > 0.1 ? dz : -Math.cos(b.face), [lx, lz] = w.local(o, b.x, b.z); let best = null; for (let s = 0; s < 4; s++) { const [nx, nz, , , tx, tz] = SIDES[s], P = w.wallPlane(o, s, o.top - 2.0), e = lx * nx + lz * nz - P.half, u = lx * tx + lz * tz, wn = [nx * o.c + nz * o.s, -nx * o.s + nz * o.c]; if (e > -1.6 && Math.abs(u) < P.len - 0.3 && fx * wn[0] + fz * wn[1] > 0.2 && (!best || e > best.e)) best = { s, u, e }; } if (best && o.climb) { this.grab(o, best.s, best.u, o.top - 1.95); b.cl.hang = 0.3; b.ev.push('hang'); i = { ...i, crouch: false, dodge: false }; this.track(dt, ox, oz, of); return b; } } }
     // ---- the special moves take over the body for a moment ----
     if (b.state === 'mantle') { const m = b.m, k = Math.min(1, b.t / m.T), up = Math.min(1, k / 0.62), fw = Math.max(0, (k - 0.35) / 0.65), e = (q) => q * q * (3 - 2 * q); b.x = m.x0 + (m.x1 - m.x0) * e(fw); b.z = m.z0 + (m.z1 - m.z0) * e(fw); b.y = m.y0 + (m.y1 - m.y0) * e(up); b.vx = b.vz = b.vy = 0; b.air = 0; b.ry = b.y;
       if (k >= 1) { b.state = 'move'; b.t = 0; b.vx = m.dx * 1.6; b.vz = m.dz * 1.6; b.land = 0.25; } this.track(dt, ox, oz, of); return b; }
@@ -50,7 +56,7 @@ export class Mover {
         const tx = dx * ts, tz = dz * ts, d = (ts > s ? M.accel : M.brake) * dt, ex = tx - b.vx, ez = tz - b.vz, el = Math.hypot(ex, ez); if (el <= d) { b.vx = tx; b.vz = tz; } else { b.vx += (ex / el) * d; b.vz += (ez / el) * d; } b.skid = Math.max(0, b.skid - dt * 4);
       } else { // running: bend the run toward where you want to go, keep the speed; a hard reversal skids
         const cur = Math.atan2(b.vx, b.vz), tgt = Math.atan2(dx, dz), da = wrap(tgt - cur);
-        if (Math.abs(da) > 2.3 && s > 3.2) { const n = Math.max(0, s - M.skid * dt); b.vx *= n / s; b.vz *= n / s; b.skid = Math.min(1, b.skid + dt * 8); if (b.skid > 0.15 && !b.ev.includes('skid')) b.ev.push('skid'); }
+        if (Math.abs(da) > 2.3 && s > 5.2) { const n = Math.max(0, s - M.skid * dt); b.vx *= n / s; b.vz *= n / s; b.skid = Math.min(1, b.skid + dt * 8); if (b.skid > 0.15 && !b.ev.includes('skid')) b.ev.push('skid'); }
         else { const rate = M.turnSlow + (M.turnFast - M.turnSlow) * Math.min(1, s / M.sprint), n = cur + Math.max(-rate * dt, Math.min(rate * dt, da)), sn = toward(s, ts, (ts > s ? M.accel : M.brake) * dt * (Math.abs(da) > 1.2 ? 0.6 : 1)); b.vx = Math.sin(n) * sn; b.vz = Math.cos(n) * sn; b.skid = Math.max(0, b.skid - dt * 5); }
       }
       if (this.speed > 0.25 && b.skid < 0.3) b.face += wrap(Math.atan2(-b.vx, -b.vz) - b.face) * Math.min(1, dt * M.face); else if (want > 0.12 && this.speed <= 0.25) b.face += wrap(Math.atan2(-dx, -dz) - b.face) * Math.min(1, dt * M.face * 0.7);
@@ -61,6 +67,8 @@ export class Mover {
     const gy = w.ground(b.x, b.z, b.y + 0.45), fwd = [-Math.sin(b.face), -Math.cos(b.face)];
     if (!b.air) { if (b.y - gy > 0.32 && b.state !== 'roll') { b.air = 1; b.coy = M.coyote; b.vy = 0; } else { b.y = gy; b.coy = M.coyote; } }
     const canJump = (!b.air || b.coy > 0) && b.state !== 'roll';
+    const into = want > 0.1 ? dx * fwd[0] + dz * fwd[1] : 1, Wl = b.state === 'move' || b.state === 'slide' ? w.wall(b.x, b.y, b.z, 0.85) : null, wallIn = Wl && Wl.o.top - b.y > MOVE.reach && (() => { const [nx, nz] = SIDES[Wl.s], wn = [nx * Wl.o.c + nz * Wl.o.s, -nx * Wl.o.s + nz * Wl.o.c]; return -(fwd[0] * wn[0] + fwd[1] * wn[1]) > 0.5 && into > 0.3; })();
+    if (wallIn && ((b.buf > 0 && !this.ledge(fwd[0], fwd[1])) || (i.run && this.speed > 4 && Wl.dist < 0.6) || (b.air && b.vy < 4 && want > 0.2 && Wl.dist < 0.6))) { const run = !b.air; this.grab(Wl.o, Wl.s, Wl.u, b.y); if (run) { b.cl.leap = 0.34; b.cl.lv = MOVE.wallRun / 0.34 * 1.5; b.ev.push('wallrun'); } b.buf = 0; this.track(dt, ox, oz, of); return b; }
     if (b.buf > 0 && (b.state === 'move' || b.state === 'slide')) { const L = (!b.air && want > 0.1) || b.air ? this.ledge(fwd[0], fwd[1]) : null;
       if (L) this.mantle(L, fwd); else if (canJump) { b.vy = M.jumpV + (b.state === 'slide' ? 0.6 : 0); b.air = 1; b.coy = 0; b.buf = 0; b.hold = true; if (b.state === 'slide') b.state = 'move'; b.ev.push('jump'); b.y += 0.02; } }
     if (b.air && b.state !== 'mantle') {
@@ -77,6 +85,40 @@ export class Mover {
     if (b.air || b.state === 'mantle') b.ry = b.y; else b.ry += (b.y - b.ry) * Math.min(1, dt * 16); if (Math.abs(b.y - b.ry) > 0.6) b.ry = b.y - Math.sign(b.y - b.ry) * 0.6;
     return b;
   }
+  grab(o, s, u, y) { const b = this.b; b.state = 'climb'; b.t = 0; b.air = 0; b.vx = b.vz = b.vy = 0; b.cl = { o, s, u, y, vu: 0, vy: 0, leap: 0, lv: 0, lu: 0, hang: 0, dist: 0 }; b.wantC = false; this.place(); b.ev.push('grab'); }
+  place(snap = false) { const b = this.b, c = b.cl, o = c.o, [nx, nz, , , tx, tz] = SIDES[c.s], P = this.w.wallPlane(o, c.s, c.y), lx = nx * (P.half + 0.4) + tx * c.u, lz = nz * (P.half + 0.4) + tz * c.u, [x, z] = this.w.world(o, lx, lz), k = snap ? 1 : 0.35; b.x += (x - b.x) * (b.t < 0.02 ? 1 : k); b.z += (z - b.z) * (b.t < 0.02 ? 1 : k); b.y = c.y; b.ry = c.y; const wn = [nx * o.c + nz * o.s, -nx * o.s + nz * o.c]; b.face = Math.atan2(wn[0], wn[1]); c.wn = wn; c.P = P; }
+  climb(dt, i, dx, dz, want) {
+    const b = this.b, c = b.cl, o = c.o, w = this.w, M = MOVE, [nx, nz, , , tx, tz] = SIDES[c.s], wn = [nx * o.c + nz * o.s, -nx * o.s + nz * o.c], wt = [tx * o.c + tz * o.s, -tx * o.s + tz * o.c];
+    // the stick on a wall: into the wall (or up the screen) climbs, along it shimmies, away from it lets you push off
+    const inA = want > 0.1 ? -(dx * wn[0] + dz * wn[1]) * want : 0, sdA = want > 0.1 ? (dx * wt[0] + dz * wt[1]) * want : 0, onLadder = (o.ladders || []).some((q) => q.s === c.s && Math.abs(q.u - c.u) < 0.7);
+    const up = inA > 0.25 ? inA : inA < -0.25 ? inA : 0, side = Math.abs(sdA) > 0.3 ? sdA : 0;
+    if (c.hang > 0) c.hang -= dt;
+    // let go
+    if (i.crouch || i.dodge) { b.state = 'move'; b.air = 1; b.vy = 0; b.vx = wn[0] * 1.2; b.vz = wn[1] * 1.2; b.cl = null; b.ev.push('letgo'); return; }
+    // jump: leap up (or along), or kick off the wall if you're pulling away from it
+    if (i.jump && c.leap <= 0) { if (inA < -0.4) { b.state = 'move'; b.air = 1; b.vy = 5.2; b.vx = wn[0] * 4.2 + wt[0] * side * 2; b.vz = wn[1] * 4.2 + wt[1] * side * 2; b.face = Math.atan2(-wn[0], -wn[1]); b.hold = true; b.cl = null; b.ev.push('eject'); return; }
+      c.leap = 0.3; c.lv = Math.abs(side) > 0.5 && up < 0.3 ? 0 : (M.leap / 0.3) * 1.5; c.lu = Math.abs(side) > 0.5 && up < 0.3 ? Math.sign(side) * (M.leap / 0.3) * 1.5 : 0; b.ev.push('leap'); }
+    // how fast: a steady hand-over-hand, quicker with Shift, quickest on a ladder
+    const vUp = onLadder ? M.ladder : i.run ? M.climbFast : M.climbUp, tv = up > 0 ? up * vUp : up * M.climbDown, tu = side * M.climbSide;
+    c.vy += (tv - c.vy) * Math.min(1, dt * 10); c.vu += (tu - c.vu) * Math.min(1, dt * 10);
+    let vy = c.vy, vu = c.vu; if (c.leap > 0) { const k = c.leap / 0.3; vy = c.lv * k + vy * (1 - k); vu = c.lu * k + vu * (1 - k); c.leap -= dt; }
+    const y0 = c.y, u0 = c.u; c.y += vy * dt; let nu = c.u + vu * dt;
+    // around the corner
+    const P = w.wallPlane(o, c.s, c.y); if (Math.abs(nu) > P.len - 0.25) { const dir = Math.sign(nu), s2 = dir > 0 ? (c.s + 1) % 4 : (c.s + 3) % 4, P2 = w.wallPlane(o, s2, c.y), u2 = -dir * (P2.len - 0.35), [nx2, nz2, , , tx2, tz2] = SIDES[s2], [qx, qz] = w.world(o, nx2 * (P2.half + 0.4) + tx2 * u2, nz2 * (P2.half + 0.4) + tz2 * u2);
+      if (Math.abs(vu) > 0.4 && !w.solid(qx, c.y + 1.0, qz) && !w.solid(qx, c.y + 0.3, qz)) { c.s = s2; nu = u2; b.ev.push('corner'); } else nu = dir * (P.len - 0.25); }
+    // something in the way along the wall (the house next door)?
+    { const [, , , , tx1, tz1] = SIDES[c.s], P1 = w.wallPlane(o, c.s, c.y), [nx1, nz1] = SIDES[c.s], [qx, qz] = w.world(o, nx1 * (P1.half + 0.4) + tx1 * (nu + Math.sign(vu) * 0.35), nz1 * (P1.half + 0.4) + tz1 * (nu + Math.sign(vu) * 0.35)); if (Math.abs(vu) > 0.01 && (w.solid(qx, c.y + 1.0, qz) || w.solid(qx, c.y + 1.7, qz))) nu = c.u; }
+    c.u = nu; c.dist += Math.hypot(c.y - y0, c.u - u0);
+    // over the top: hands reach the eaves, pull up onto the roof
+    if (c.y + 1.85 >= o.top + 0.1 && (vy > 0.2 || c.leap > 0)) { const P2 = w.wallPlane(o, c.s, o.top - 0.5), [nx2, nz2, , , tx2, tz2] = SIDES[c.s], lx = nx2 * (P2.half - 0.7) + tx2 * c.u, lz = nz2 * (P2.half - 0.7) + tz2 * c.u, ry = o.roof ? w.roofAt(o, lx, lz) : null;
+      if (ry !== null) { const [x, z] = w.world(o, lx, lz); b.cl = null; b.y = c.y; this.mantle({ x, z, y: ry, up: ry - c.y }, [-wn[0], -wn[1]]); b.m.T = 0.55; return; } c.y = Math.min(c.y, o.top - 1.85); }
+    // down to the ground: stand
+    const g = w.ground(b.x + wn[0] * 0.05, b.z + wn[1] * 0.05, c.y + 0.3); if (c.y <= g + 0.02 && vy <= 0) { c.y = g; this.place(true); b.state = 'move'; b.cl = null; b.y = b.ry = g; b.face = Math.atan2(wn[0], wn[1]); b.ev.push('down'); return; }
+    c.y = Math.min(c.y, o.top - 1.75);
+    this.place(); b.vx = 0; b.vz = 0;
+  }
   mantle(L, f) { const b = this.b; b.state = 'mantle'; b.t = 0; b.m = { x0: b.x, z0: b.z, y0: b.y, x1: L.x, z1: L.z, y1: L.y, dx: f[0], dz: f[1], T: 0.26 + L.up * 0.17, up: L.up }; b.buf = 0; b.air = 0; b.vy = 0; b.ev.push('mantle'); }
-  track(dt, ox, oz, of) { const b = this.b; if (dt <= 0) return; const k = Math.min(1, dt * 12); b.ax += ((b.vx - ox) / dt - b.ax) * k; b.az += ((b.vz - oz) / dt - b.az) * k; b.yawRate += (wrap(b.face - of) / dt - b.yawRate) * k; }
+  track(dt, ox, oz, of) { const b = this.b; if (dt <= 0) return; const k = Math.min(1, dt * 8); b.ax += ((b.vx - ox) / dt - b.ax) * k; b.az += ((b.vz - oz) / dt - b.az) * k; b.yawRate += (wrap(b.face - of) / dt - b.yawRate) * k;
+    // how fast the run itself is bending (not the body swinging round), for the lean into turns
+    const s0 = Math.hypot(ox, oz), s1 = Math.hypot(b.vx, b.vz), tr = s0 > 1.5 && s1 > 1.5 ? wrap(Math.atan2(-b.vx, -b.vz) - Math.atan2(-ox, -oz)) / dt : 0; b.turn = (b.turn || 0) + (Math.max(-4, Math.min(4, tr)) - (b.turn || 0)) * k; }
 }

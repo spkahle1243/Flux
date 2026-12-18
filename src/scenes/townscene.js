@@ -101,6 +101,17 @@ function stoops(town, mat) {
     for (let i = b0; i < M.P.length / 3; i++) { const x = M.P[i * 3], z = M.P[i * 3 + 2], ax = M.N[i * 3], az = M.N[i * 3 + 2]; M.P[i * 3] = h.x + x * h.c + z * h.s; M.P[i * 3 + 2] = h.z - x * h.s + z * h.c; M.N[i * 3] = ax * h.c + az * h.s; M.N[i * 3 + 2] = -ax * h.s + az * h.c; } } }
   if (!M.I.length) return new THREE.Group(); const m = new THREE.Mesh(painted(M.P, M.N, M.U, M.L, M.A, M.I), mat); m.castShadow = true; m.receiveShadow = true; return m;
 }
+// ---- ladders up the tall buildings, planks between the roofs ----
+function highways(town, mat) {
+  const M = new Mesher(null), put = (b0, fx) => { for (let i = b0; i < M.P.length / 3; i++) fx(i); };
+  for (const q of town.ladders) { const h = q.h, [nx, nz, , , tx, tz] = SD[q.s], half = (nx ? 4 * h.b : 4 * h.deep) / 2 + h.jet * h.up + 0.14, H = h.top + 0.5 - h.y, b0 = M.P.length / 3;
+    for (const e of [-0.28, 0.28]) M.box(e - 0.045, 0, -0.05, e + 0.045, H, 0.05, 'timber'); for (let y = 0.3; y < H - 0.1; y += 0.32) M.box(-0.28, y, -0.025, 0.28, y + 0.05, 0.025, 'timber');
+    const c = h.c, sn = h.s; put(b0, (i) => { const lx0 = M.P[i * 3], y = M.P[i * 3 + 1], lz0 = M.P[i * 3 + 2], ax = M.N[i * 3], az = M.N[i * 3 + 2]; const lx = nx * (half + lz0) + tx * (q.u + lx0), lz = nz * (half + lz0) + tz * (q.u + lx0); M.P[i * 3] = h.x + lx * c + lz * sn; M.P[i * 3 + 1] = h.y + y; M.P[i * 3 + 2] = h.z - lx * sn + lz * c; const n1x = nx * az + tx * ax, n1z = nz * az + tz * ax; M.N[i * 3] = n1x * c + n1z * sn; M.N[i * 3 + 2] = -n1x * sn + n1z * c; }); }
+  for (const p of town.planks) { const L = Math.hypot(p.x1 - p.x0, p.z1 - p.z0), yaw = Math.atan2(p.x1 - p.x0, p.z1 - p.z0), c = Math.cos(yaw), sn = Math.sin(yaw), b0 = M.P.length / 3;
+    for (const e of [-0.2, 0, 0.2]) M.box(e - 0.095, -0.07, -0.2, e + 0.095, 0, L + 0.2, 'timber'); M.box(-0.3, -0.16, L * 0.5 - 0.06, 0.3, -0.07, L * 0.5 + 0.06, 'timber');
+    put(b0, (i) => { const x = M.P[i * 3], y = M.P[i * 3 + 1], z = M.P[i * 3 + 2], ax = M.N[i * 3], az = M.N[i * 3 + 2]; M.P[i * 3] = p.x0 + x * c + z * sn; M.P[i * 3 + 1] = p.y0 + y + 0.04 + ((p.y1 - p.y0) * Math.max(0, Math.min(L, z))) / L; M.P[i * 3 + 2] = p.z0 - x * sn + z * c; M.N[i * 3] = ax * c + az * sn; M.N[i * 3 + 2] = -ax * sn + az * c; }); }
+  if (!M.I.length) return new THREE.Group(); const m = new THREE.Mesh(painted(M.P, M.N, M.U, M.L, M.A, M.I), mat); m.castShadow = m.receiveShadow = true; return m;
+}
 // ---- locked doors and the keys that open them ----
 function locks(town, mat) {
   const L = town.locks, root = new THREE.Group(), mesh = (M) => { const m = new THREE.Mesh(painted(M.P, M.N, M.U, M.L, M.A, M.I), mat); m.castShadow = m.receiveShadow = true; return m; };
@@ -125,7 +136,7 @@ export function buildValley(st, kit, tex, vol, { phone = false } = {}) {
   { const [sx, sz] = GLACIER.snout, [hx, hz] = GLACIER.head, L2 = Math.hypot(hx - sx, hz - sz), dx = (sx - hx) / L2, dz = (sz - hz) / L2; S.add('glacier', (sx + hx) / 2, 61, (sz + hz) / 2, Math.atan2(-dz, dx), [L2 / 90, 1.05, 2.75], null, { rz: -0.37, far: 1 }); for (let i = 0; i < 9; i++) { const a = hash(i, 3) * 6.28, d = 10 + hash(i, 4) * 22; S.add('icecol' + (i % 3), sx + Math.cos(a) * d, town.ground(sx + Math.cos(a) * d, sz + Math.sin(a) * d) - 2, sz + Math.sin(a) * d, a * 3, [2.2, 0.6 + hash(i, 5), 2.2]); } }
   for (const p of town.props) S.add(p.n, p.x, p.y, p.z, p.yaw, p.s);
   for (const tr of town.trees) S.add(tr.n, tr.x, tr.y, tr.z, tr.yaw, tr.s, null, { far: Math.hypot(tr.x - 20, tr.z) > 360 ? 1 : 0 });
-  const root = new THREE.Group(); root.add(S.build()); root.add(stoops(town, mat)); root.add(locks(town, mat));
+  const root = new THREE.Group(); root.add(S.build()); root.add(stoops(town, mat)); root.add(locks(town, mat)); root.add(highways(town, mat));
   // ground, streets, squares, the river
   root.add(terrainMesh(town, mat)); for (const s of town.streets) root.add(ribbon(town, mat, s.p, s.hw, SURF.paving)); for (const p of PLAZAS) root.add(disc(town, mat, p.x, p.z, p.r * (p.walls ? 0.98 : 0.92), SURF.paving));
   { const pts = []; for (let z = -1700; z <= 1700; z += 6) { const a = RIVER(z - 3), b = RIVER(z + 3), l = Math.hypot(b - a, 6); pts.push({ x: RIVER(z), z, tx: (b - a) / l, tz: 6 / l }); } root.add(ribbon(town, mat, pts, 19, SURF.ice, 0, 3, 7, ICE_Y)); }
