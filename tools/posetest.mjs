@@ -1,0 +1,29 @@
+// Photographs the hero in each kind of movement, from the side, for checking the gait by eye.
+import { createRequire } from 'node:module'; import http from 'node:http'; import { readFileSync, existsSync } from 'node:fs'; const require = createRequire('/home/claude/.npm-global/lib/node_modules/'); const { chromium } = require('playwright');
+const T = { html: 'text/html', js: 'text/javascript', webp: 'image/webp', json: 'application/json' }, srv = http.createServer((q, s) => { const f = 'dist/look' + (q.url === '/' ? '/index.html' : q.url.split('?')[0]); if (!existsSync(f)) { s.statusCode = 404; return s.end(); } s.setHeader('content-type', T[f.split('.').pop()]); s.end(readFileSync(f)); }).listen(8112);
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: '--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader --no-sandbox --disable-gpu-watchdog'.split(' ') }), p = await (await b.newContext({ viewport: { width: 640, height: 480 } })).newPage(); p.setDefaultTimeout(300000);
+p.on('pageerror', (e) => console.log('pageerror', e.message.slice(0, 300))); await p.addInitScript(() => { window.HOLD = true; }); await p.goto('http://localhost:8112/'); p.on('console', (m) => { if (m.type() === 'error' && !/404|fonts|ERR_/.test(m.text())) console.log('console', m.text().slice(0, 400)); }); await p.waitForFunction('window.READY'); await p.addStyleTag({ content: '#bar,#fps{display:none!important}' }); console.log('ready', await p.evaluate(() => window.READY));
+await p.evaluate(() => { const W = window.WALK, I = W.I; window.SET = (o) => { const b = W.b; Object.assign(b, { x: -124, z: 33, vx: 0, vz: 0, vy: 0, air: 0, state: 'move', t: 0, skid: 0, wantC: false, crouch: 0, land: 0, face: -Math.PI / 2, yaw: -Math.PI / 2, ax: 0, az: 0, yawRate: 0 }); b.y = b.ry = W.g.ground(b.x, b.z); W.C.x = b.x; W.C.z = b.z; W.C.y = b.y + 1.6; I.down.clear(); I.edge.clear(); I.mx = I.mz = 0; Object.assign(b, o || {}); };
+  window.RUN = (n, keys = [], edge = []) => { for (const k of keys) I.down.add(k); for (let i = 0; i < n; i++) { if (i === 0) for (const e of edge) I.edge.add(e); W.step(1 / 60); } };
+  window.SIDE = async () => { const b = W.b, c = W.st.cam, sx = Math.cos(b.face), sz = -Math.sin(b.face); c.position.set(b.x + sx * 3.6, b.ry + 1.1, b.z + sz * 3.6); c.fov = 46; c.updateProjectionMatrix(); c.up.set(0, 1, 0); c.lookAt(b.x, b.ry + 0.95, b.z); c.updateMatrixWorld(); W.st.render(); await W.st.r.backend.device?.queue.onSubmittedWorkDone(); }; });
+const shots = [
+  ['dbg', () => { SET(); RUN(64, ['f']); }],
+  ['door', () => { const d = WALK.town.locks.doors[0], fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), f = Math.atan2(fx, fz); SET({ x: d.x + fx * 2.4, z: d.z + fz * 2.4, face: f, yaw: f, pitch: 0.12 }); WALK.b.y = WALK.b.ry = WALK.g.ground(WALK.b.x, WALK.b.z); RUN(40); window.NOSIDE = 1; }],
+  ['key', () => { const k = WALK.town.locks.keys[0], f = 0.6; SET({ x: k.x + Math.sin(f) * 1.3, z: k.z + Math.cos(f) * 1.3, face: f, yaw: f, pitch: -0.25 }); WALK.b.y = WALK.b.ry = WALK.g.ground(WALK.b.x, WALK.b.z, k.y + 0.5); RUN(40); window.NOSIDE = 1; }],
+  ['idle', () => { SET(); RUN(120); }],
+  ['walk', () => { SET(); WALK.I.mz = 0.45; RUN(70); }],
+  ['jog', () => { SET(); RUN(64, ['f']); }],
+  ['sprint', () => { SET(); RUN(71, ['f', 'sprint']); }],
+  ['turn', () => { SET(); RUN(50, ['f', 'sprint']); RUN(12, ['l']); }],
+  ['skid', () => { SET(); RUN(60, ['f', 'sprint']); WALK.I.down.delete('f'); RUN(7, ['b']); }],
+  ['jump up', () => { SET(); RUN(40, ['f', 'sprint', 'jump']); WALK.I.edge.add('jump'); RUN(9); }],
+  ['falling', () => { SET(); RUN(40, ['f', 'sprint', 'jump']); WALK.I.edge.add('jump'); RUN(34); }],
+  ['landing', () => { SET(); RUN(30, ['f']); WALK.b.y += 3.2; WALK.b.air = 1; RUN(52); }],
+  ['crouch walk', () => { SET(); WALK.I.edge.add('crouch'); RUN(70, ['f']); }],
+  ['slide', () => { SET(); RUN(50, ['f', 'sprint']); WALK.I.edge.add('crouch'); RUN(14); }],
+  ['roll', () => { SET(); RUN(30, ['f']); WALK.I.edge.add('dodge'); RUN(14); }],
+  ['roll2', () => { SET(); RUN(30, ['f']); WALK.I.edge.add('dodge'); RUN(22); }],
+  ['vault', () => { const g = WALK.g, o = g.obs.find((o) => { if (o.circle || o.ghost || o.y1 - o.y0 > 6 || o.hw < 1 || o.hd < 0.4) return false; const h = o.y1 - g.ground(o.x, o.z), d = o.hd + 1.4, x = o.x + o.s * d, z = o.z + o.c * d; return h > 0.8 && h < 1.4 && !g.solid(x, g.ground(x, z) + 1, z) && Math.abs(g.ground(x, z) - g.ground(o.x, o.z)) < 0.3; }), d = o.hd + 1.4, f = Math.atan2(o.s, o.c); SET({ x: o.x + o.s * d, z: o.z + o.c * d, face: f, yaw: f }); WALK.b.y = WALK.b.ry = g.ground(WALK.b.x, WALK.b.z); RUN(10, ['f']); WALK.I.edge.add('jump'); let n = 0; while (WALK.b.state !== 'mantle' && n++ < 40) RUN(1); RUN(Math.round((WALK.b.m ? WALK.b.m.T : 0.3) * 60 * 0.45)); }],
+];
+for (const [n, f] of (process.env.ONLY ? shots.filter((q) => process.env.ONLY.split(',').includes(q[0])) : shots)) { await p.evaluate(`(${f.toString()})()`); await p.evaluate(async () => { if (window.NOSIDE) { WALK.st.render(); await WALK.st.r.backend.device?.queue.onSubmittedWorkDone(); window.NOSIDE = 0; } else await SIDE(); }); await p.screenshot({ path: `shots/pose_${n.replace(' ', '_')}.png` }); console.log(n, await p.evaluate(() => [WALK.b.state, Math.hypot(WALK.b.vx, WALK.b.vz).toFixed(1), (WALK.b.y - WALK.g.ground(WALK.b.x, WALK.b.z)).toFixed(2), 'fig', WALK.me.g.position.toArray().map((v) => v.toFixed(1)), WALK.me.g.visible, 'cam', WALK.st.cam.position.toArray().map((v) => v.toFixed(1)), JSON.stringify(['bank','spin','hips','lL','kL','aL','head'].map((k) => [k, WALK.me[k].rotation.toArray().slice(0, 3).map((v) => +(+v).toFixed(2)), WALK.me[k].position.y.toFixed(2)])), WALK.me.g.children.length, WALK.me.g.scale.toArray()].join(' '))); }
+await b.close(); srv.close(); process.exit(0);

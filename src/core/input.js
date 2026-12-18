@@ -1,10 +1,10 @@
 // Keyboard, mouse and touch, turned into the same handful of actions.
-const MAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', KeyE: 'use', KeyR: 'reload', KeyV: 'view', KeyQ: 'payload', KeyF: 'melee', KeyL: 'lantern', Digit1: 's1', Digit2: 's2', Digit3: 's3', Tab: 'bag', KeyI: 'bag', KeyM: 'map', Escape: 'pause', KeyP: 'pause' };
+const MAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', KeyX: 'dodge', AltLeft: 'dodge', KeyE: 'use', KeyR: 'reload', KeyV: 'view', KeyQ: 'payload', KeyF: 'melee', KeyL: 'lantern', Digit1: 's1', Digit2: 's2', Digit3: 's3', Tab: 'bag', KeyI: 'bag', KeyM: 'map', Escape: 'pause', KeyP: 'pause' };
 export class Input {
   constructor(el) {
     this.el = el; this.down = new Set(); this.edge = new Set(); this.dx = this.dy = 0; this.mx = this.mz = 0; this.fire = false; this.aim = false; this.locked = false; this.wantLock = false; this.touch = false; this.on = false; this.free = false;
     const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '');
-    addEventListener('keydown', (e) => { const a = MAP[e.code]; if (!a || typing(e)) return; if (this.on || a === 'bag' || a === 'pause' || a === 'map') if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && (this.on || e.code === 'Tab')) e.preventDefault(); if (!e.repeat) { this.down.add(a); this.edge.add(a); } });
+    addEventListener('keydown', (e) => { const a = MAP[e.code]; if (!a || typing(e)) return; if (this.on || a === 'bag' || a === 'pause' || a === 'map') if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'AltLeft'].includes(e.code) && (this.on || e.code === 'Tab')) e.preventDefault(); if (!e.repeat) { this.down.add(a); this.edge.add(a); } });
     addEventListener('keyup', (e) => { const a = MAP[e.code]; if (a) this.down.delete(a); });
     addEventListener('blur', () => { this.down.clear(); this.fire = this.aim = false; });
     el.addEventListener('mousedown', (e) => { if (!this.on) return; if (!this.locked && !this.free) { this.lock(); return; } if (e.button === 0) this.fire = true; if (e.button === 2) this.aim = true; });

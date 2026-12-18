@@ -2,6 +2,7 @@
 // and the ice has decided about some of them already. Pure data: no drawing happens here.
 import { hash, noise3, smooth as sm, lerp, rng } from '../core/math.js';
 import { planInterior, ITEM, SIDES, G, F } from './interior.js';
+import { makeLocks } from './locks.js';
 
 export const RIVER = (z) => -6 + 26 * Math.sin(z * 0.0047 + 0.6) + 9 * Math.sin(z * 0.013 + 2);
 export const ICE_Y = -3.3;
@@ -68,7 +69,7 @@ export class Town {
   constructor(seed = 5) {
     this.r = rng(seed); this.decks = []; this.obs = []; this.cells = new Map(); this.zones = new Map(); this.zoneList = []; this.count = {}; this.houses = []; this.props = []; this.trees = []; this.pois = [];
     for (const p of PLAZAS) { let v = 0, n = 0; for (let a = 0; a < 6.28; a += 0.5) for (const d of [0, p.r * 0.5, p.r]) { v += baseH(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d); n++; } p.y = v / n + (p.walls ? 1 : 0); }
-    this.smoothGrid(); this.lay(); this.landmarks(); this.place(); this.plan(); this.dress(); this.forest();
+    this.smoothGrid(); this.lay(); this.landmarks(); this.place(); this.locks = makeLocks(this); this.plan(); this.dress(); this.forest();
   }
   // a softened copy of the land, so streets ride it instead of every bump
   smoothGrid() {
@@ -103,12 +104,14 @@ export class Town {
   }
   idx(a, v) { let lo = 0, hi = a.length - 2; if (v <= a[0]) return 0; if (v >= a[hi + 1]) return hi; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m] <= v) lo = m; else hi = m - 1; } return lo; }
   terrain(x, z) { const X = this.X, Z = this.Z, i = this.idx(X, x), j = this.idx(Z, z), NX = X.length, fx = Math.max(0, Math.min(1, (x - X[i]) / (X[i + 1] - X[i]))), fz = Math.max(0, Math.min(1, (z - Z[j]) / (Z[j + 1] - Z[j]))), h = this.hg, a = h[j * NX + i], b = h[j * NX + i + 1], c = h[(j + 1) * NX + i + 1], d = h[(j + 1) * NX + i]; return fz > fx ? a + (c - d) * fx + (d - a) * fz : a + (b - a) * fx + (c - b) * fz; }
-  ground(x, z, y = 1e9) { const zn = this.zonesAt(x, z, 0)[0]; if (zn) return this.floorIn(zn, x, z, y); let g = this.terrain(x, z); for (const q of this.zonesAt(x, z, 3.2)) g = Math.max(g, this.stoop(q.h, x, z)); if (Math.abs(x - XR) < 26 && Math.abs(z - ZB) < 15 && g < ICE_Y) g = ICE_Y; for (const d of this.decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y > d.y - 1.3) g = Math.max(g, d.y); return g; }
+  ground(x, z, y = 1e9) { const zn = this.zonesAt(x, z, 0)[0]; if (zn) return this.floorIn(zn, x, z, y); let g = this.terrain(x, z); for (const q of this.zonesAt(x, z, 3.2)) g = Math.max(g, this.stoop(q.h, x, z)); if (Math.abs(x - XR) < 26 && Math.abs(z - ZB) < 15 && g < ICE_Y) g = ICE_Y; for (const d of this.decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y > d.y - 1.3) g = Math.max(g, d.y); return y < 1e8 ? this.tops(x, z, y, g) : g; }
+  tops(x, z, y, g) { for (const o of this.near(x, z)) { if (o.circle || o.y1 > y || o.y1 <= g || o.y1 - o.y0 > 30) continue; const dx = x - o.x, dz = z - o.z; if (Math.abs(dx * o.c - dz * o.s) < o.hw && Math.abs(dx * o.s + dz * o.c) < o.hd) g = o.y1; } return g; } // you can stand on what is low enough to climb
   // ---- inside buildings ----
   zonesAt(x, z, m) { const L = this.zones.get(Math.floor(x / 8) + ',' + Math.floor(z / 8)); if (!L) return []; const o = []; for (const q of L) { const dx = x - q.x, dz = z - q.z, u = dx * q.c - dz * q.s, v = dx * q.s + dz * q.c; if (Math.abs(u) < q.hw + m && Math.abs(v) < q.hd + m) o.push(q); } return o; }
   local(h, x, z) { const dx = x - h.x, dz = z - h.z; return [dx * h.c - dz * h.s, dx * h.s + dz * h.c]; }
   world(h, lx, lz) { return [h.x + lx * h.c + lz * h.s, h.z - lx * h.s + lz * h.c]; }
-  floorIn(zn, x, z, y) {
+  floorIn(zn, x, z, y) { return y < 1e8 ? this.tops(x, z, y, this.floorIn0(zn, x, z, y)) : this.floorIn0(zn, x, z, y); }
+  floorIn0(zn, x, z, y) {
     const h = zn.h, P = h.plan, [lx, lz] = this.local(h, x, z); let best = h.y + 0.04;
     for (const fl of P.floors) { if (!fl.f) continue; const r = fl.R; if (lx < r.x0 - 0.3 || lx > r.x1 + 0.3 || lz < r.z0 - 0.3 || lz > r.z1 + 0.3) continue; if (fl.holes.concat(fl.voids).some((q) => lx > q.x0 && lx < q.x1 && lz > q.z0 && lz < q.z1)) continue; if (fl.y <= y + 0.65) best = Math.max(best, fl.y + 0.02); }
     for (const s of P.stairs) { if (lx < s.x0 || lx > s.x1 || lz < s.z0 || lz > s.z1) continue; const t = s.axis === 'x' ? (s.up > 0 ? (lx - s.x0) / (s.x1 - s.x0) : (s.x1 - lx) / (s.x1 - s.x0)) : s.up > 0 ? (lz - s.z0) / (s.z1 - s.z0) : (s.z1 - lz) / (s.z1 - s.z0), ys = s.y0 + Math.max(0, Math.min(1, t)) * (s.y1 - s.y0); if (ys <= y + 0.65) best = Math.max(best, ys); }

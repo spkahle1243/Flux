@@ -101,6 +101,17 @@ function stoops(town, mat) {
     for (let i = b0; i < M.P.length / 3; i++) { const x = M.P[i * 3], z = M.P[i * 3 + 2], ax = M.N[i * 3], az = M.N[i * 3 + 2]; M.P[i * 3] = h.x + x * h.c + z * h.s; M.P[i * 3 + 2] = h.z - x * h.s + z * h.c; M.N[i * 3] = ax * h.c + az * h.s; M.N[i * 3 + 2] = -ax * h.s + az * h.c; } } }
   if (!M.I.length) return new THREE.Group(); const m = new THREE.Mesh(painted(M.P, M.N, M.U, M.L, M.A, M.I), mat); m.castShadow = true; m.receiveShadow = true; return m;
 }
+// ---- locked doors and the keys that open them ----
+function locks(town, mat) {
+  const L = town.locks, root = new THREE.Group(), mesh = (M) => { const m = new THREE.Mesh(painted(M.P, M.N, M.U, M.L, M.A, M.I), mat); m.castShadow = m.receiveShadow = true; return m; };
+  for (const d of L.doors) { const M = new Mesher(null), W = 2 * d.w, H = d.arc ? 2.6 : 2.45, n = Math.max(3, Math.round(W / 0.32));
+    for (let i = 0; i < n; i++) M.box((W * i) / n + 0.01, 0.02, -0.07, (W * (i + 1)) / n - 0.01, H - (i % 2) * 0.04, 0.05, 'timber');
+    for (const y of [0.45, H - 0.55]) M.box(0.04, y, 0.05, W - 0.04, y + 0.12, 0.09, 'bronze'); M.box(W - 0.32, 1.05, 0.05, W - 0.18, 1.3, 0.12, 'bronze');
+    const g = new THREE.Group(), c = Math.cos(d.yaw), s = Math.sin(d.yaw); g.position.set(d.x - c * d.w, d.y, d.z + s * d.w); g.rotation.y = d.yaw; g.add(mesh(M)); d.g = g; d.base = d.yaw; d.swing = 0; root.add(g); }
+  for (const k of L.keys) { const M = new Mesher(null); M.box(-0.045, -0.006, -0.012, 0.045, 0.006, 0.012, 'bronze'); M.box(-0.045, -0.006, 0.05, 0.045, 0.006, 0.075, 'bronze'); M.box(-0.045, -0.006, 0.012, -0.03, 0.006, 0.05, 'bronze'); M.box(0.03, -0.006, 0.012, 0.045, 0.006, 0.05, 'bronze'); M.box(-0.009, -0.006, -0.2, 0.009, 0.006, -0.012, 'bronze'); M.box(-0.009, -0.006, -0.2, 0.05, 0.006, -0.17, 'bronze'); M.box(-0.009, -0.006, -0.14, 0.04, 0.006, -0.115, 'bronze');
+    const g = new THREE.Group(); g.position.set(k.x, k.y + 0.01, k.z); g.rotation.y = k.yaw; g.scale.setScalar(1.6); g.add(mesh(M)); k.g = g; root.add(g); }
+  return root;
+}
 // ---- the whole valley ----------------------------------------------------------------------------
 export function buildValley(st, kit, tex, vol, { phone = false } = {}) {
   const t0 = performance.now(), town = new Town(5), mat = surfaceMaterial(tex, vol, { rich: st.tier.rich }), S = new Scatter(kit, mat, { near: 34, keep: 60, groupNear: phone ? 95 : 130 });
@@ -114,7 +125,7 @@ export function buildValley(st, kit, tex, vol, { phone = false } = {}) {
   { const [sx, sz] = GLACIER.snout, [hx, hz] = GLACIER.head, L2 = Math.hypot(hx - sx, hz - sz), dx = (sx - hx) / L2, dz = (sz - hz) / L2; S.add('glacier', (sx + hx) / 2, 61, (sz + hz) / 2, Math.atan2(-dz, dx), [L2 / 90, 1.05, 2.75], null, { rz: -0.37, far: 1 }); for (let i = 0; i < 9; i++) { const a = hash(i, 3) * 6.28, d = 10 + hash(i, 4) * 22; S.add('icecol' + (i % 3), sx + Math.cos(a) * d, town.ground(sx + Math.cos(a) * d, sz + Math.sin(a) * d) - 2, sz + Math.sin(a) * d, a * 3, [2.2, 0.6 + hash(i, 5), 2.2]); } }
   for (const p of town.props) S.add(p.n, p.x, p.y, p.z, p.yaw, p.s);
   for (const tr of town.trees) S.add(tr.n, tr.x, tr.y, tr.z, tr.yaw, tr.s, null, { far: Math.hypot(tr.x - 20, tr.z) > 360 ? 1 : 0 });
-  const root = new THREE.Group(); root.add(S.build()); root.add(stoops(town, mat));
+  const root = new THREE.Group(); root.add(S.build()); root.add(stoops(town, mat)); root.add(locks(town, mat));
   // ground, streets, squares, the river
   root.add(terrainMesh(town, mat)); for (const s of town.streets) root.add(ribbon(town, mat, s.p, s.hw, SURF.paving)); for (const p of PLAZAS) root.add(disc(town, mat, p.x, p.z, p.r * (p.walls ? 0.98 : 0.92), SURF.paving));
   { const pts = []; for (let z = -1700; z <= 1700; z += 6) { const a = RIVER(z - 3), b = RIVER(z + 3), l = Math.hypot(b - a, 6); pts.push({ x: RIVER(z), z, tx: (b - a) / l, tz: 6 / l }); } root.add(ribbon(town, mat, pts, 19, SURF.ice, 0, 3, 7, ICE_Y)); }
