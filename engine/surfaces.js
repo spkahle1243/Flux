@@ -28,17 +28,18 @@ export function surfaceMaterial(tex, vol, { rich = true, instanced = true, tintM
   const is = (i) => float(layer.equal(int(i)));
   const isGlass = is(12), isIce = is(10), isPlaster = is(0), isTimber = is(3), isBronze = is(8), isSnow = is(6), isWool = is(14);
   const n1 = mx_noise_float(P.mul(0.21)).toVar(), n2 = mx_noise_float(P.mul(vec3(1.15, 0.62, 1.15)).add(7)).toVar();
+  const tw = fract(tint.w), ind = clamp(tint.w.sub(1.5).mul(100), 0, 1); // tint.w above 1.5: indoors, under a roof
   // snow lies on what faces up, deepest in the hollows of the paint
-  const up = N.y, isRock = clamp(is(7).add(is(4)).add(is(13)), 0, 1), lie = smoothstep(mix(float(0.50), float(0.36), isRock), mix(float(0.80), float(0.62), isRock), up.add(n2.mul(0.22)).add(T.a.sub(0.5).mul(-0.30))).mul(L.snow).mul(oneMinus(isGlass)).mul(oneMinus(isWool)).mul(smoothstep(0.22, 0.60, ao0.add(n1.mul(0.15)))).toVar(), pav = is(5), n3 = mx_noise_float(P.mul(vec3(2.7, 1, 2.7)).add(3)), trod = smoothstep(-0.16, 0.34, n1.mul(1.1).add(n2.mul(0.45)).add(n3.mul(0.28)).add(T.a.sub(0.52).mul(-1.5)));
+  const up = N.y, isRock = clamp(is(7).add(is(4)).add(is(13)), 0, 1), lie = smoothstep(mix(float(0.50), float(0.36), isRock), mix(float(0.80), float(0.62), isRock), up.add(n2.mul(0.22)).add(T.a.sub(0.5).mul(-0.30))).mul(L.snow).mul(oneMinus(ind)).mul(oneMinus(isGlass)).mul(oneMinus(isWool)).mul(smoothstep(0.22, 0.60, ao0.add(n1.mul(0.15)))).toVar(), pav = is(5), n3 = mx_noise_float(P.mul(vec3(2.7, 1, 2.7)).add(3)), trod = smoothstep(-0.16, 0.34, n1.mul(1.1).add(n2.mul(0.45)).add(n3.mul(0.28)).add(T.a.sub(0.52).mul(-1.5)));
   const scour = mix(float(1), smoothstep(0.05, 0.55, n1.add(n2.mul(0.4)).add(0.1)), isIce);
   const snowK = clamp(mix(lie, lie.mul(clamp(trod.add(L.snow).sub(1), 0, 1)), pav).mul(scour).add(isSnow), 0, 1).toVar();
-  const dye = PALETTE.element(int(tint.w.mul(8)).mul(8).add(int(rnd.mul(8))));
+  const dye = PALETTE.element(int(tw.mul(8)).mul(8).add(int(rnd.mul(8))));
   m.colorNode = Fn(() => {
     let c = mix(T.rgb, mix(T2.rgb, T2.rgb.mul(T.a.mul(1.1).add(0.45)), 0.8), isIce.mul(0.62)).toVar(); c.mulAssign(T2.a.mul(0.5).add(0.76)); c.assign(mix(c, dye.mul(c.mul(2.9).add(0.05)), isWool)); c.mulAssign(mix(vec3(1), tint.rgb, clamp(isPlaster.add(isWool).add(is(4).mul(0.45)).add(is(13).mul(0.3)).add(is(9).mul(0.2)).add(0.12), 0, 1)));
-    c.mulAssign(mix(mix(float(0.80), float(1.20), rnd.mul(0.75).add(tint.w.mul(0.25))), float(1), isWool)); // every piece is its own stone
+    c.mulAssign(mix(mix(float(0.80), float(1.20), rnd.mul(0.75).add(tw.mul(0.25))), float(1), isWool)); // every piece is its own stone
     c.mulAssign(n1.mul(0.20).add(1)); c.assign(mix(c, c.mul(vec3(1.12, 0.99, 0.84)), smoothstep(0.0, 0.5, n2).mul(0.5)));
     const wear = edge.mul(smoothstep(0.0, 0.45, n2.add(T.a).sub(0.25))).mul(oneMinus(isGlass)); c.assign(mix(c, c.mul(1.5).add(0.035), wear.mul(0.75))); // worn, light-catching edges
-    const fr = smoothstep(0.25, 0.85, n2.mul(0.6).add(0.5).add(edge.mul(0.35)).add(T.a.mul(0.25)).sub(N.y.mul(0.2))).mul(L.frost).mul(oneMinus(isGlass)).mul(oneMinus(isIce)).mul(oneMinus(isWool)); c.assign(mix(c, vec3(0.62, 0.70, 0.76).mul(n1.mul(0.25).add(0.9)), fr.mul(0.55))); c.assign(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, mix(float(1), L.sat, oneMinus(is(9)))));
+    const fr = smoothstep(0.25, 0.85, n2.mul(0.6).add(0.5).add(edge.mul(0.35)).add(T.a.mul(0.25)).sub(N.y.mul(0.2))).mul(L.frost).mul(oneMinus(ind.mul(0.85))).mul(oneMinus(isGlass)).mul(oneMinus(isIce)).mul(oneMinus(isWool)); c.assign(mix(c, vec3(0.62, 0.70, 0.76).mul(n1.mul(0.25).add(0.9)), fr.mul(0.55))); c.assign(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, mix(float(1), L.sat, oneMinus(is(9)))));
     const damp = smoothstep(0.75, 0.25, ao0).mul(0.55); c.assign(mix(c, c.mul(vec3(0.46, 0.50, 0.58)), damp)); // dark gathers where hands and brooms never reached
     c.assign(mix(c, mix(sn.rgb, T.rgb, isSnow).mul(vec3(1.0, 1.015, 1.03)), snowK)); return c; })();
   m.roughnessNode = mix(mix(float(0.93), float(0.42), isBronze.mul(0.8).add(isIce.mul(0.85)).add(isGlass)), float(0.85), snowK); m.metalnessNode = isBronze.mul(0.35);
@@ -46,7 +47,7 @@ export function surfaceMaterial(tex, vol, { rich = true, instanced = true, tintM
   const ao = mix(float(1), ao0, 0.95);
   m.emissiveNode = Fn(() => {
     const nW = normalWorldGeometry, q = P.add(nW.mul(0.9)).sub(L.volMin).div(L.volSize), inV = L.volOn.mul(float(q.x.greaterThan(0).and(q.x.lessThan(1)).and(q.y.greaterThan(0)).and(q.y.lessThan(1)).and(q.z.greaterThan(0)).and(q.z.lessThan(1)))), v = texture3D(vol, clamp(q, 0.001, 0.999)), open = mix(float(0.85), v.a, inV), lamp = v.rgb.mul(v.rgb).mul(inV).mul(6);
-    const hemi = mix(L.bounce, L.sky, nW.y.mul(0.5).add(0.5)).mul(L.skyI).mul(open).mul(mix(float(1), dot(nW, L.sunDir).mul(0.5).add(0.5), 0.55)), shade = mix(vec3(0.62, 0.72, 0.95), vec3(1), ao).mul(ao); // shadows go blue, never grey
+    const hemi = mix(L.bounce, L.sky, nW.y.mul(0.5).add(0.5)).mul(L.skyI).mul(open).mul(oneMinus(ind.mul(0.12))).mul(mix(float(1), dot(nW, L.sunDir).mul(0.5).add(0.5), 0.55)), shade = mix(mix(vec3(0.62, 0.72, 0.95), vec3(0.86, 0.80, 0.74), ind), vec3(1), ao).mul(ao); // shadows go blue, never grey
     const col = m.colorNode; let e = col.mul(hemi.add(lamp.mul(L.lampI))).mul(shade).toVar();
     const V = normalize(cameraPosition.sub(P)), rim = pow(oneMinus(abs(dot(V, nW))), 3); e.addAssign(L.sky.mul(rim).mul(0.10).mul(open).mul(ao).mul(oneMinus(isGlass)));
     const thick = smoothstep(0.15, 0.85, T.a); e.addAssign(vec3(0.035, 0.085, 0.092).mul(isIce).mul(oneMinus(snowK)).mul(mix(float(0.35), float(1.25), thick)).mul(mix(float(0.5), float(1.2), open)).mul(L.skyI)); // light held inside the ice

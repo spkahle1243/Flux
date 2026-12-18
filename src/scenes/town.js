@@ -1,6 +1,7 @@
 // The town in the valley. The ground decides where the streets go, the streets decide where the houses go,
 // and the ice has decided about some of them already. Pure data: no drawing happens here.
 import { hash, noise3, smooth as sm, lerp, rng } from '../core/math.js';
+import { planInterior, ITEM, SIDES, G, F } from './interior.js';
 
 export const RIVER = (z) => -6 + 26 * Math.sin(z * 0.0047 + 0.6) + 9 * Math.sin(z * 0.013 + 2);
 export const ICE_Y = -3.3;
@@ -65,9 +66,9 @@ function sample(pts, step = 2) { // a Catmull-Rom curve through the points, cut 
 // ---- the town ------------------------------------------------------------------------------------
 export class Town {
   constructor(seed = 5) {
-    this.r = rng(seed); this.decks = []; this.obs = []; this.cells = new Map(); this.houses = []; this.props = []; this.trees = []; this.pois = [];
+    this.r = rng(seed); this.decks = []; this.obs = []; this.cells = new Map(); this.zones = new Map(); this.zoneList = []; this.count = {}; this.houses = []; this.props = []; this.trees = []; this.pois = [];
     for (const p of PLAZAS) { let v = 0, n = 0; for (let a = 0; a < 6.28; a += 0.5) for (const d of [0, p.r * 0.5, p.r]) { v += baseH(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d); n++; } p.y = v / n + (p.walls ? 1 : 0); }
-    this.smoothGrid(); this.lay(); this.plan(); this.landmarks(); this.place(); this.dress(); this.forest();
+    this.smoothGrid(); this.lay(); this.landmarks(); this.place(); this.plan(); this.dress(); this.forest();
   }
   // a softened copy of the land, so streets ride it instead of every bump
   smoothGrid() {
@@ -91,6 +92,7 @@ export class Town {
     let h = this.H0(x, z); const s = this.street(x, z); if (s.d < s.hw + 8) h = lerp(this.Hs(x, z), h, sm(s.hw + 0.4, s.hw + 7, s.d));
     for (const p of PLAZAS) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 1) h = lerp(p.y, h, sm(p.r - 2, p.r + 1, d)); }
     for (const sg of [-1, 1]) { const xa = XR + sg * 21, along = (x - xa) * sg, dz = Math.abs(z - ZB); if (along > -1.5 && along < 46 && dz < 12) { const ramp = lerp(DECK, h, sm(1, 44, along)), k = 1 - sm(4.6, 10, dz); h = Math.max(h, lerp(h, ramp, k)); } }
+    for (const zn of this.zonesAt(x, z, 0.9)) h = Math.min(h, zn.h.y - 0.3);
     return h;
   }
   // ---- the terrain grid: fine in town, coarse towards the peaks ----
@@ -101,7 +103,34 @@ export class Town {
   }
   idx(a, v) { let lo = 0, hi = a.length - 2; if (v <= a[0]) return 0; if (v >= a[hi + 1]) return hi; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m] <= v) lo = m; else hi = m - 1; } return lo; }
   terrain(x, z) { const X = this.X, Z = this.Z, i = this.idx(X, x), j = this.idx(Z, z), NX = X.length, fx = Math.max(0, Math.min(1, (x - X[i]) / (X[i + 1] - X[i]))), fz = Math.max(0, Math.min(1, (z - Z[j]) / (Z[j + 1] - Z[j]))), h = this.hg, a = h[j * NX + i], b = h[j * NX + i + 1], c = h[(j + 1) * NX + i + 1], d = h[(j + 1) * NX + i]; return fz > fx ? a + (c - d) * fx + (d - a) * fz : a + (b - a) * fx + (c - b) * fz; }
-  ground(x, z, y = 1e9) { let g = this.terrain(x, z); if (Math.abs(x - XR) < 26 && Math.abs(z - ZB) < 15 && g < ICE_Y) g = ICE_Y; for (const d of this.decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y > d.y - 1.3) g = Math.max(g, d.y); return g; }
+  ground(x, z, y = 1e9) { const zn = this.zonesAt(x, z, 0)[0]; if (zn) return this.floorIn(zn, x, z, y); let g = this.terrain(x, z); for (const q of this.zonesAt(x, z, 3.2)) g = Math.max(g, this.stoop(q.h, x, z)); if (Math.abs(x - XR) < 26 && Math.abs(z - ZB) < 15 && g < ICE_Y) g = ICE_Y; for (const d of this.decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y > d.y - 1.3) g = Math.max(g, d.y); return g; }
+  // ---- inside buildings ----
+  zonesAt(x, z, m) { const L = this.zones.get(Math.floor(x / 8) + ',' + Math.floor(z / 8)); if (!L) return []; const o = []; for (const q of L) { const dx = x - q.x, dz = z - q.z, u = dx * q.c - dz * q.s, v = dx * q.s + dz * q.c; if (Math.abs(u) < q.hw + m && Math.abs(v) < q.hd + m) o.push(q); } return o; }
+  local(h, x, z) { const dx = x - h.x, dz = z - h.z; return [dx * h.c - dz * h.s, dx * h.s + dz * h.c]; }
+  world(h, lx, lz) { return [h.x + lx * h.c + lz * h.s, h.z - lx * h.s + lz * h.c]; }
+  floorIn(zn, x, z, y) {
+    const h = zn.h, P = h.plan, [lx, lz] = this.local(h, x, z); let best = h.y + 0.04;
+    for (const fl of P.floors) { if (!fl.f) continue; const r = fl.R; if (lx < r.x0 - 0.3 || lx > r.x1 + 0.3 || lz < r.z0 - 0.3 || lz > r.z1 + 0.3) continue; if (fl.holes.concat(fl.voids).some((q) => lx > q.x0 && lx < q.x1 && lz > q.z0 && lz < q.z1)) continue; if (fl.y <= y + 0.65) best = Math.max(best, fl.y + 0.02); }
+    for (const s of P.stairs) { if (lx < s.x0 || lx > s.x1 || lz < s.z0 || lz > s.z1) continue; const t = s.axis === 'x' ? (s.up > 0 ? (lx - s.x0) / (s.x1 - s.x0) : (s.x1 - lx) / (s.x1 - s.x0)) : s.up > 0 ? (lz - s.z0) / (s.z1 - s.z0) : (s.z1 - lz) / (s.z1 - s.z0), ys = s.y0 + Math.max(0, Math.min(1, t)) * (s.y1 - s.y0); if (ys <= y + 0.65) best = Math.max(best, ys); }
+    return best;
+  }
+  stoopLen(d) { return 0.45 + Math.ceil(d / 0.19) * 0.3; }
+  stoop(h, x, z) { if (!h.stoops.length) return -1e9; const [lx, lz] = this.local(h, x, z), W0 = 4 * h.b, D0 = 4 * h.deep; let best = -1e9; for (const q of h.stoops) { const [nx, nz, , , tx, tz] = SIDES[q.sd], half = (nx ? W0 : D0) / 2, n = lx * nx + lz * nz - half, u = lx * tx + lz * tz, L = this.stoopLen(q.drop); if (n < -0.05 || n > L || Math.abs(u - q.u) > q.w + 0.25) continue; const k = Math.max(0, Math.ceil((n - 0.45) / 0.3)), steps = Math.ceil(q.drop / 0.19); best = Math.max(best, h.y - (q.drop * Math.min(steps, k)) / steps); } return best; }
+  enter(h) { // walls with doorways, floors, stairs and furniture instead of one solid block
+    const P = (h.plan = planInterior(h)), W0 = 4 * h.b, D0 = 4 * h.deep, jet = h.style === 'timber' ? 0.38 : 0, om = jet * h.up, box = (lx, lz, hw, hd, y0, y1) => { const [x, z] = this.world(h, lx, lz); this.block({ x, z, yaw: h.yaw, hw, hd, y0, y1 }); };
+    const zn = { x: h.x, z: h.z, c: h.c, s: h.s, hw: W0 / 2 + 0.1, hd: D0 / 2 + 0.1, h }; this.zoneList.push(zn); const R0 = Math.hypot(zn.hw, zn.hd) + 4; for (let a = Math.floor((h.x - R0) / 8); a <= Math.floor((h.x + R0) / 8); a++) for (let b = Math.floor((h.z - R0) / 8); b <= Math.floor((h.z + R0) / 8); b++) { const k = a + ',' + b; if (!this.zones.has(k)) this.zones.set(k, []); this.zones.get(k).push(zn); }
+    this.block(Object.assign({}, h, { y0: 1e9, y1: -1e9, ghost: true })); // houses placed later still make room for it
+    for (const fl of P.floors) for (let s = 0; s < 4; s++) {
+      const [nx, nz, Lk] = SIDES[s], half = (nx ? W0 : D0) / 2 + fl.o, len = (Lk === 'W' ? W0 : D0) / 2 + fl.o, c = half - 0.185, T = (u) => (s === 0 || s === 3 ? u : -u), gaps = fl.wall[s].filter((w) => w[4] === 'door' || w[4] === 'arc').map(([a, b]) => [Math.min(T(a), T(b)), Math.max(T(a), T(b))]).sort((p, q) => p[0] - q[0]);
+      let u = -len; for (const [a, b] of gaps.concat([[len, len]])) { if (a - u > 0.05) { const m = (u + a) / 2, hl = (a - u) / 2; if (nz) box(m, nz * c, hl, 0.535, fl.y - 0.3, fl.y + fl.H); else box(nx * c, m, 0.535, hl, fl.y - 0.3, fl.y + fl.H); } u = Math.max(u, b); }
+    }
+    const last = P.floors[P.floors.length - 1], top = last.y + last.H, roofTop = h.y + G + F * h.up + 8; box(0, 0, W0 / 2 + om + 0.3, D0 / 2 + om + 0.3, top + 0.02, roofTop);
+    for (const fl of P.floors) { for (const p of fl.parts) { const g0 = p.door - 0.62, g1 = p.door + 0.62; for (const [a, b] of [[p.a, g0], [g1, p.b]]) if (b - a > 0.05) { if (p.axis === 'z') box((a + b) / 2, p.at, (b - a) / 2, 0.09, fl.y, fl.y + fl.H); else box(p.at, (a + b) / 2, 0.09, (b - a) / 2, fl.y, fl.y + fl.H); } }
+      }
+    for (const [x, z] of P.posts) { const [wx, wz] = this.world(h, x, z); this.block({ x: wx, z: wz, r: 0.28, circle: true, y0: h.y, y1: h.y + G }); }
+    for (const it of P.items) { if (it.tiny || it.hang || it.n === 'saint') continue; const fl = P.floors[it.f], [w, d, hh] = it.w ? [it.w, it.d, it.hh] : ITEM[it.n]; box(it.x, it.z, w / 2, d / 2, fl.y, fl.y + (it.tip ? 0.6 : hh)); }
+    for (const rl of P.rails) { const fl = P.floors[rl.f], y = fl.y, near = (a, b) => Math.abs(a - b) < 0.1; for (const [k, ax, az, bx, bz] of [['z0', rl.x0, rl.z0, rl.x1, rl.z0], ['z1', rl.x0, rl.z1, rl.x1, rl.z1], ['x0', rl.x0, rl.z0, rl.x0, rl.z1], ['x1', rl.x1, rl.z0, rl.x1, rl.z1]]) { if (rl.skip === k) continue; if ((ax === bx && (near(ax, fl.R.x0) || near(ax, fl.R.x1))) || (az === bz && (near(az, fl.R.z0) || near(az, fl.R.z1)))) continue; box((ax + bx) / 2, (az + bz) / 2, Math.max(0.06, Math.abs(bx - ax) / 2), Math.max(0.06, Math.abs(bz - az) / 2), y, y + 1.1); } }
+  }
   // ---- what you can't walk through ----
   block(o) { o.R = o.r ?? Math.hypot(o.hw, o.hd); if (o.yaw !== undefined) { o.c = Math.cos(o.yaw); o.s = Math.sin(o.yaw); } this.obs.push(o); const c0 = Math.floor((o.x - o.R) / 8), c1 = Math.floor((o.x + o.R) / 8), d0 = Math.floor((o.z - o.R) / 8), d1 = Math.floor((o.z + o.R) / 8); for (let a = c0; a <= c1; a++) for (let b = d0; b <= d1; b++) { const k = a + ',' + b; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(o); } }
   near(x, z) { return this.cells.get(Math.floor(x / 8) + ',' + Math.floor(z / 8)) || []; }
@@ -142,25 +171,51 @@ export class Town {
     }
     return true;
   }
-  house(fx, fz, yaw, b, y, ward, row = 0) { // fx,fz: middle of the front wall
-    const r = this.r, deep = ward === 'west' && r() < 0.4 ? 1 : 2, W = 4 * b, D = 4 * deep, c = Math.cos(yaw), s = Math.sin(yaw), x = fx - s * D / 2, z = fz - c * D / 2;
+  spec(ward, st, x, z) { // what kind of building stands here
+    const r = this.r, q = r(), main = st && st.w >= 5.5, mk = Math.hypot(x - 115, z - 13) < 42, cnt = (k) => this.count[k] || 0;
+    if (mk && q < 0.5) return q < 0.18 && cnt('market') < 1 ? { kind: 'market', b: 3, deep: 2, up: 1, style: 'timber', fn: 'market' } : { kind: 'hall', b: 4 + (r() < 0.5), deep: 3, up: 1 + (r() < 0.5), style: r() < 0.6 ? 'timber' : 'stone', fn: r() < 0.6 ? 'inn' : 'guild' };
+    if (ward === 'quay') return q < 0.45 ? { kind: 'warehouse', b: 4 + Math.floor(r() * 2.5), deep: 3, up: 1, style: 'stone', fn: 'warehouse' } : q < 0.55 && main ? { kind: 'hall', b: 4, deep: 3, up: 1, style: 'stone', fn: 'guild' } : null;
+    if (ward === 'hill') { if (q < 0.1) return { kind: 'tower', b: 2, deep: 2, up: 3 + (r() < 0.6) + (r() < 0.4), style: 'stone', fn: 'tower' }; if (q < 0.2 && main) return { kind: 'hall', b: 4, deep: 3, up: 1 + (r() < 0.4), style: r() < 0.5 ? 'timber' : 'stone', fn: r() < 0.5 ? 'inn' : 'guild' }; if (q < 0.25 && cnt('chapel') < 2) return { kind: 'chapel', b: 2, deep: 4, up: 1, style: 'stone', fn: 'chapel' }; if (q < 0.33) return { kind: 'cottage', b: 1 + (r() < 0.4), deep: 2, up: r() < 0.5 ? 1 : 0, style: r() < 0.5 ? 'plaster' : 'timber', fn: 'home' }; return null; }
+    if (ward === 'west') { if (q < 0.4) return { kind: 'cottage', b: 1 + (r() < 0.5), deep: 1 + (r() < 0.6), up: r() < 0.3 ? 1 : 0, style: r() < 0.5 ? 'plaster' : 'timber', fn: 'home' }; if (q < 0.45 && cnt('chapel') < 3) return { kind: 'chapel', b: 2, deep: 3, up: 1, style: 'stone', fn: 'chapel' }; return null; }
+    if (ward === 'ice') return q < 0.5 ? { kind: 'cottage', b: 1 + (r() < 0.5), deep: 2, up: 0, style: 'plaster', fn: 'home' } : null;
+    return null;
+  }
+  house(fx, fz, yaw, b, y, ward, row = 0, spec = null) { // fx,fz: middle of the front wall
+    const r = this.r; if (spec) b = spec.b; const deep = spec ? spec.deep : ward === 'west' && r() < 0.4 ? 1 : 2, W = 4 * b, D = 4 * deep, c = Math.cos(yaw), s = Math.sin(yaw), s_ = s, x = fx - s * D / 2, z = fz - c * D / 2;
     const P = { hill: [0.1, 0.18, [0.35, 0.45, 0.2], [0.1, 0.45, 0.35, 0.1]], quay: [0.12, 0.2, [0, 0.5, 0.5], [0.3, 0.5, 0.2, 0]], west: [0.32, 0.3, [0.5, 0.5, 0], [0.4, 0.5, 0.1, 0]], ice: [0.55, 0.4, [0.5, 0.5, 0], [0.6, 0.4, 0, 0]] }[ward];
     const pick = (w) => { let t = r() * w.reduce((a, v) => a + v, 0); for (let i = 0; i < w.length; i++) if ((t -= w[i]) < 0) return i; return w.length - 1; };
-    let up = pick(P[3]); const style = ward === 'quay' ? (r() < 0.55 ? 'stone' : 'plaster') : ward === 'hill' ? ['timber', 'timber', 'plaster', 'stone'][Math.floor(r() * 4)] : r() < 0.45 ? 'timber' : 'plaster', jet = style === 'timber' ? 0.38 : 0, out = jet * up;
+    let up = spec ? spec.up : pick(P[3]); const style = spec ? spec.style : ward === 'quay' ? (r() < 0.55 ? 'stone' : 'plaster') : ward === 'hill' ? ['timber', 'timber', 'plaster', 'stone'][Math.floor(r() * 4)] : r() < 0.45 ? 'timber' : 'plaster', jet = style === 'timber' ? 0.38 : 0, out = jet * up;
     const h = { x, z, yaw, c, s, W: W + 2 * out + 0.6, D: D + 2 * out + 0.6, b, deep, y, up, style, ward, ruin: r() < P[0], broken: r() < P[1], gable: b === 2 && deep === 2 && r() < (ward === 'quay' ? 0.6 : 0.32), slate: ward === 'quay' ? r() < 0.75 : r() < 0.3, tint: r(), row, sheath: ward === 'ice' ? r() < 0.7 : r() < 0.04, drift: ward === 'ice' || ward === 'west' ? 1.6 + r() * 1.4 : r() < 0.5 ? 1 : 0, chimney: r() < 0.7, banner: ward === 'hill' && r() < 0.12 };
+    h.kind = spec ? spec.kind : 'house'; h.fn = spec ? spec.fn : ['home', 'shop', 'workshop', 'home', 'smithy', 'weaver', 'shop'][Math.floor(r() * 7)];
+    if (spec) { h.ruin = false; h.gable = h.kind === 'chapel' || h.kind === 'tower' ? r() < 0.8 : h.kind === 'warehouse' ? r() < 0.5 : false; h.slate = h.kind === 'chapel' || h.kind === 'tower' || r() < 0.5; h.chimney = h.kind !== 'chapel' && h.kind !== 'market'; }
     if (h.ruin) h.up = Math.min(h.up, r() < 0.5 ? 0 : 1);
+    // an inside is only worth having if the hill doesn't come in through the back wall
+    let hi = -1e9; for (const [a, bb] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [-1, 0], [1, 0], [0, 0]]) { const lx = (a * W) / 2, lz = (bb * D) / 2; hi = Math.max(hi, this.H(x + lx * c + lz * s, z - lx * s + lz * c)); }
+    h.enter = !h.ruin && hi < y + 2.0 && (spec ? true : row === 0 && r() < 0.42);
+    // what each ground-floor bay is: a door, a window, an open arch, a niche, or wall
+    const n = [b, deep, b, deep], rich = ward === 'hill' || ward === 'quay', K = h.kind; h.bays = n.map((m, sd) => Array.from({ length: m }, (_, i) => {
+      if (K === 'market') return 'arc';
+      if (sd === 0) { if (K === 'hall') return i === 0 || i === m - 1 ? 'door' : m > 3 && i % 2 ? 'arc' : 'win'; if (K === 'warehouse') return i === 1 || i === m - 2 ? 'door' : 'win'; if (K === 'chapel') return i === 0 ? 'door' : 'niche'; return rich || h.enter ? 'win' : 'solid'; }
+      if (K === 'chapel' || K === 'tower') return i % 2 ? 'solid' : 'win'; if (K === 'hall') return r() < 0.6 ? 'win' : 'solid'; return h.enter && r() < 0.35 ? 'win' : 'solid'; }));
+    if (!h.bays[0].includes('door') && K !== 'market') h.bays[0][Math.floor(r() * b)] = 'door';
+    if (h.enter) { for (const [sd, p] of [[2, 0.6], [1, 0.4], [3, 0.4]]) { if (r() > p) continue; const i = Math.floor(r() * n[sd]), [nx, nz] = SIDES[sd], L = sd % 2 ? D : W, u = -L / 2 + 4 * (i + 0.5), lx = sd % 2 ? nx * (W / 2 + 1.4) : sd === 0 ? u : -u, lz = sd % 2 ? (sd === 1 ? -u : u) : nz * (D / 2 + 1.4), g = this.H(x + lx * c + lz * s_, z - lx * s_ + lz * c); if (g > y - 0.6 && g < y + 0.5) { h.bays[sd][i] = 'door'; break; } } }
+    h.stoops = [];
+    if (h.enter) { let doors = 0; h.bays.forEach((L, sd) => L.forEach((k, i) => { if (k !== 'door' && k !== 'arc') return; const [nx, nz, , , tx, tz] = SIDES[sd], Ln = sd % 2 ? D : W, u = -Ln / 2 + 4 * (i + 0.5), half = (nx ? W : D) / 2, lx = nx * (half + 1.5) + tx * u, lz = nz * (half + 1.5) + tz * u, g = this.H(x + lx * c + lz * s_, z - lx * s_ + lz * c), drop = y - g; if (g > y + 0.25 || drop > 1.9) { L[i] = sd === 0 && k === 'door' ? 'closed' : 'win'; return; } doors++; if (drop > 0.12) h.stoops.push({ sd, u, w: k === 'arc' ? 1.5 : 1.05, drop }); })); if (!doors) h.enter = false; }
+    if (!h.enter) h.bays = h.bays.map((L) => L.map((k) => (k === 'door' ? 'closed' : k === 'arc' ? 'win' : k)));
+    h.U = { timber: [['u_timber', 'u_timberx', 'u_timberk', 'u_twin'][Math.floor(r() * 4)], r() < 0.5 ? 'u_twin' : 'u_timberx'], plaster: [r() < 0.5 ? 'u_plaster' : 'u_plaster1', 'u_plaster1'], stone: ['u_stone', 'u_stone'] }[style]; h.oriel = style === 'timber' && b > 1 && r() < 0.3 ? 1 : -1;
     h.R = Math.hypot(h.W, h.D) / 2; h.hw = h.W / 2; h.hd = h.D / 2; return h;
+
   }
   place() {
     const r = this.r; let tries = 0;
-    const put = (h) => { tries++; if (!this.fits(h)) return false; h.house = true; h.y0 = h.y - 8; h.y1 = h.y + 4.2 + 3.2 * h.up + (h.ruin ? 0 : 5.5); this.houses.push(h); this.block(h); return true; };
+    const put = (h) => { tries++; if (!this.fits(h)) return false; h.house = true; h.y0 = h.y - 8; h.y1 = h.y + 4.2 + 3.2 * h.up + (h.ruin ? 0 : 5.5 + 2.5 * (h.deep - 2)); this.houses.push(h); this.count[h.kind] = (this.count[h.kind] || 0) + 1; if (h.enter) this.enter(h); else this.block(h); return true; };
     for (const st of this.streets) for (const side of [-1, 1]) {
       let s = r() * 3; const len = st.p.length * 2;
       while (s < len - 3) {
-        const i = Math.min(st.p.length - 1, Math.round(s / 2)), p = st.p[i], ward = this.ward(p.x, p.z), b = ward === 'quay' ? 2 + (r() < 0.5) : ward === 'west' || ward === 'ice' ? 1 + (r() < 0.45) : 1 + Math.floor(r() * 2.6), W = 4 * b;
+        const i = Math.min(st.p.length - 1, Math.round(s / 2)), p = st.p[i], ward = this.ward(p.x, p.z), sp = this.spec(ward, st, p.x, p.z), b = sp ? sp.b : ward === 'quay' ? 2 + (r() < 0.5) : ward === 'west' || ward === 'ice' ? 1 + (r() < 0.45) : 1 + Math.floor(r() * 2.6), W = 4 * b;
         const m = st.p[Math.min(st.p.length - 1, Math.round((s + W / 2) / 2))], nx = -m.tz * side, nz = m.tx * side, set = st.hw + 0.55 + r() * 1.2 + (ward === 'hill' ? 0.4 * 2 : 0.4), fx = m.x + nx * set, fz = m.z + nz * set, yaw = Math.atan2(-nx, -nz) + (r() - 0.5) * 0.09, y = this.H(m.x, m.z);
-        const h = this.house(fx, fz, yaw, b, y + 0.05, ward);
-        if (put(h)) { s += W + (r() < 0.6 ? 0.2 : 1.5 + r() * 3.5); if (ward !== 'quay' && r() < 0.55) { const back = h.D + 1.6 + r() * 3, hb = this.house(fx - Math.sin(yaw) * back, fz - Math.cos(yaw) * back, yaw + (r() - 0.5) * 0.25, 1 + (r() < 0.5), y + 0.05, ward, 1); const g = this.H(fx - Math.sin(yaw) * (back + 2), fz - Math.cos(yaw) * (back + 2)); hb.y = g + 0.05; put(hb); } }
+        let h = this.house(fx, fz, yaw, b, y + 0.05, ward, 0, sp), ok = put(h); this.tried = this.tried || {}; if (sp) this.tried[sp.kind] = (this.tried[sp.kind] || 0) + 1; if (!ok && sp && sp.b >= 3) { const sp2 = { ...sp, b: sp.b - 1 }; h = this.house(fx, fz, yaw, sp2.b, y + 0.05, ward, 0, sp2); ok = put(h); } if (!ok && sp) { const b2 = 1 + Math.floor(r() * 2), m2 = st.p[Math.min(st.p.length - 1, Math.round((s + 2 * b2) / 2))], fx2 = m2.x + nx * set, fz2 = m2.z + nz * set; h = this.house(fx2, fz2, yaw, b2, this.H(m2.x, m2.z) + 0.05, ward); ok = put(h); }
+        if (ok) { s += 4 * h.b + (r() < 0.6 ? 0.2 : 1.5 + r() * 3.5); if (ward !== 'quay' && r() < 0.55) { const back = h.D + 1.6 + r() * 3, hb = this.house(fx - Math.sin(yaw) * back, fz - Math.cos(yaw) * back, yaw + (r() - 0.5) * 0.25, 1 + (r() < 0.5), y + 0.05, ward, 1); const g = this.H(fx - Math.sin(yaw) * (back + 2), fz - Math.cos(yaw) * (back + 2)); hb.y = g + 0.05; put(hb); } }
         else s += 1.5;
       }
     }

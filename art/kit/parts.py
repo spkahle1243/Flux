@@ -235,3 +235,50 @@ def firepit(k):
     for i in range(11): a = 2 * pi * i / 11; k.at(math.cos(a) * .78, math.sin(a) * .78, -.05, rz=a + k.r.random()); k.block(0, 0, 0, .34, .26, .24, 'rubble', bev=.05, jit=.03); k.pop()
     k.grid(lambda u, v: (math.cos(u * 2 * pi) * .72 * v, math.sin(u * 2 * pi) * .72 * v, .04 + .06 * (1 - v)), 12, 2, 'rubble', uv=lambda u, v: (u * 2, v))
     for i in range(4): k.at(0, 0, .12 + i * .04, rz=i * .8 + .3, rx=.25); k.block(0, 0, 0, 1.0, .12, .12, 'timber', bev=.02, rnd=.01); k.pop()
+# --- furniture: what tells you who lived here ----------------------------------------------
+def table(k, L=2.2, W=.9):
+    k.block(0, 0, .74, L, W, .08, 'timber', bev=.02, jit=.006)
+    for sx in (-1, 1):
+        k.block(sx * (L / 2 - .2), 0, 0, .12, W * .7, .12, 'timber', bev=.02); k.block(sx * (L / 2 - .2), 0, .1, .1, .1, .64, 'timber', bev=.015, taper=.85)
+    k.block(0, 0, .25, L - .4, .08, .08, 'timber', bev=.01)
+    for x in (-.5, .3): k.lathe([(.06, .82), (.05, .9), (.07, .95), (0, .95)], 8, 'bronze', x, .1, 0)
+    k.at(.6, -.15, .82, rz=.4); k.block(0, 0, 0, .28, .2, .03, 'timber', bev=.005); k.pop()
+def stool(k):
+    k.lathe([(.2, .44), (.2, .48), (0, .48)], 9, 'timber')
+    for a in (0, 2.1, 4.2): k.at(math.cos(a) * .12, math.sin(a) * .12, 0, rx=math.sin(a) * .12, ry=-math.cos(a) * .12); k.block(0, 0, 0, .05, .05, .46, 'timber', bev=.01); k.pop()
+def bedstead(k):
+    k.block(0, 0, 0, 1.0, 2.0, .38, 'timber', bev=.03); k.block(0, .98, 0, 1.08, .1, .95, 'timber', bev=.02); k.block(0, -.98, 0, 1.08, .1, .6, 'timber', bev=.02)
+    k.block(0, .05, .38, .9, 1.8, .16, 'wool', bev=.06, rnd=(4 + .5) / 8); k.block(.0, -.25, .52, .94, 1.15, .07, 'wool', bev=.03, rnd=(1 + .5) / 8); k.block(0, .7, .53, .6, .3, .12, 'wool', bev=.05, rnd=(4 + .5) / 8)
+def shelf(k):
+    k.block(-.75, 0, 0, .06, .4, 2.0, 'timber'); k.block(.75, 0, 0, .06, .4, 2.0, 'timber'); k.block(0, .18, 0, 1.56, .04, 2.0, 'timber')
+    for z in (.1, .62, 1.14, 1.66):
+        k.block(0, 0, z, 1.5, .38, .04, 'timber', bev=.008)
+        x = -.65
+        while x < .6:
+            t = k.r.random(); w = .1 + k.r.random() * .12
+            if t < .45: k.lathe([(w * .5, 0), (w * .6, .1), (w * .35, .22), (w * .2, .26)], 7, k.r.choice(['rubble', 'bronze', 'glass']), x, -.02, z + .04)
+            elif t < .8: k.block(x, 0, z + .04, w * .6, .26, .26 + k.r.random() * .1, k.r.choice(['wool', 'timber', 'cloth']), bev=.01, rnd=k.r.random())
+            x += w + .02
+def hearth(k):
+    """a fireplace against the wall, cold for years"""
+    k.block(0, .25, 0, 2.2, .7, .35, 'ashlar', bev=.04); k.block(-.95, .2, .35, .35, .6, 1.25, 'ashlar', bev=.04); k.block(.95, .2, .35, .35, .6, 1.25, 'ashlar', bev=.04); k.block(0, .45, .35, 1.6, .2, 1.3, 'rubble', bev=.02)
+    k.block(0, .2, 1.6, 2.5, .8, .25, 'ashlar', bev=.05); k.block(0, .3, 1.85, 2.1, .55, 1.4, 'plaster', bev=.04, taper=.55); k.block(0, .3, 3.2, .9, .5, 1.6, 'plaster', bev=.03)
+    for i in range(3): k.at(-.2 + i * .2, .1, .38, rz=.4 * i, rx=.2); k.block(0, 0, 0, .75, .1, .1, 'timber', rnd=.01); k.pop()
+    k.lathe([(.22, .6), (.26, .75), (.24, .95), (.2, .98)], 10, 'bronze', .35, .05, .38); k.block(.35, .05, 1.05, .04, .04, .55, 'bronze')
+def chest(k):
+    k.block(0, 0, 0, 1.0, .58, .48, 'timber', bev=.02); k.grid(lambda u, v: (-.5 + u, (math.cos(v * pi) * .29), .48 + math.sin(v * pi) * .16), 1, 5, 'timber', uv=lambda u, v: (u, v))
+    for x in (-.35, .35): k.block(x, 0, 0, .06, .62, .5, 'bronze', bev=.008)
+    k.block(0, -.3, .34, .14, .04, .16, 'bronze', bev=.01)
+def cupboard(k): k.block(0, 0, 0, 1.2, .5, 2.1, 'timber', bev=.03); [k.block(x, -.26, .15, .52, .03, 1.8, 'timber', bev=.01) for x in (-.29, .29)]; k.block(0, 0, 2.1, 1.35, .58, .12, 'timber', bev=.03); [k.block(x, -.29, 1.0, .04, .03, .2, 'bronze') for x in (-.05, .05)]
+def counter(k, L=3.0): k.block(0, 0, 0, L, .7, 1.0, 'timber', bev=.03); k.block(0, 0, 1.0, L + .1, .8, .07, 'timber', bev=.02); [k.block(-L / 2 + L * (i + .5) / 5, -.36, .1, .03, .03, .8, 'timber') for i in range(5)]; [k.lathe([(.1, 1.07), (.12, 1.2), (.06, 1.32), (.08, 1.36)], 8, 'rubble', x, 0, 0) for x in (-.9, .4, 1.1)]
+def anvil(k): k.block(0, 0, 0, .55, .55, .55, 'timber', bev=.05); k.block(0, 0, .55, .3, .22, .25, 'bronze', bev=.02); k.block(0, 0, .8, .7, .26, .16, 'bronze', bev=.02); k.lathe([(.12, 0), (.01, .01)], 6, 'bronze', .42, 0, .9) if False else k.block(.45, 0, .84, .25, .12, .1, 'bronze', bev=.02, taper=.4)
+def pew(k, L=3.0): k.block(0, 0, .42, L, .42, .06, 'timber', bev=.015); k.block(0, .2, .45, L, .05, .55, 'timber', bev=.015); [k.block(sx * (L / 2 - .05), 0, 0, .07, .46, .95, 'timber', bev=.015) for sx in (-1, 1)]
+def altar(k): k.block(0, 0, 0, 2.2, 1.0, .95, 'ashlar', bev=.05); k.block(0, 0, .95, 2.4, 1.15, .12, 'ashlar', bev=.04); k.block(0, -.05, .98, 2.5, .9, .03, 'cloth', bev=.0); k.grid(lambda u, v: (-1.1 + 2.2 * u, -.58, .99 - .5 * v), 1, 1, 'cloth', uv=lambda u, v: (u, v)); [k.lathe([(.06, 1.07), (.03, 1.1), (.025, 1.35)], 6, 'bronze', x, .2, 0) for x in (-.8, .8)]; k.lathe([(.08, 1.07), (.05, 1.2), (.15, 1.7), (.0, 1.75)], 6, 'bronze', 0, .25, 0)
+def rack(k): [k.block(sx * .9, 0, 0, .1, .8, 1.3, 'timber', bev=.02) for sx in (-1, 1)]; k.block(0, 0, .55, 1.9, .7, .08, 'timber'); [(k.at(x, 0, z + .35, rx=pi / 2), k.lathe([(.3, -.4), (.36, -.15), (.36, .15), (.3, .4)], 10, 'timber'), k.pop()) for x in (-.45, .45) for z in (0, .62)]
+def sacks(k):
+    for i in range(5): a = k.r.random() * 6; q = k.r.random() * .5; k.at(math.cos(a) * q, math.sin(a) * q, (.0 if i < 3 else .4), rz=a); k.block(0, 0, 0, .55, .38, .42, 'wool', bev=.15, jit=.04, taper=.8, rnd=(4 + .5) / 8); k.pop()
+def cauldron(k): k.lathe([(.05, 0), (.32, .1), (.42, .35), (.38, .6), (.4, .62), (.34, .62)], 12, 'bronze'); [k.block(math.cos(a) * .3, math.sin(a) * .3, -.25, .05, .05, .3, 'bronze') for a in (0, 2.1, 4.2)]
+def wheel(k): # a candle wheel hung from the beams, every candle burnt out
+    k.lathe([(.85, 0), (.85, .06), (.8, .06), (.8, 0)], 16, 'bronze'); k.block(0, 0, .03, 1.6, .04, .04, 'bronze'); k.block(0, 0, .03, .04, 1.6, .04, 'bronze'); k.block(0, 0, .05, .03, .03, 2.0, 'bronze')
+    for i in range(8): a = i * pi / 4; k.lathe([(.04, .06), (.03, .2)], 5, 'plaster', math.cos(a) * .82, math.sin(a) * .82, 0)
+def loom(k): [k.block(sx * .8, 0, 0, .1, .9, 1.9, 'timber') for sx in (-1, 1)]; [k.block(0, y, z, 1.7, .08, .08, 'timber') for y, z in ((-.4, .8), (.4, .8), (0, 1.85), (0, .25))]; k.grid(lambda u, v: (-.7 + 1.4 * u, -.02, .85 + 1.0 * v), 1, 1, 'cloth', uv=lambda u, v: (u, v), double=True)

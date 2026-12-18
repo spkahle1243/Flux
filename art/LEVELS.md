@@ -33,3 +33,33 @@
 - `src/scenes/town.js`: terrain, river, glacier, street plan, quarters, house placement, collision
 - `src/scenes/townscene.js`: building each house from its parts, landmarks, forest, camp, mood
 - `tools/plan.py`: draws the plan from above
+
+## Interiors (December pass)
+
+What the research said, and what we took from it:
+
+- **Scale is set by the body, not by the facade.** Corridors and side rooms stay tight and plain; halls get the height. Ceilings are 4.2 m on the ground floor, 3.2 m above, and the halls and chapels open to two storeys. Nothing indoors is taller than it needs to be for the space it is.
+- **A hierarchy of spaces.** Every building has a main room you see from the door, rooms behind it that are smaller and more particular, and a way up. The stair is always visible from somewhere you'd stand and wonder.
+- **Every building tells what happened here.** Each interior is furnished for what the building was (smithy, weaver, shop, inn, guild, warehouse, chapel, tower house), then gets one small story: someone squatted by a fire, someone barricaded the door, someone turned the place over, or the roof gave and the snow came in.
+- **Loops, not dead ends.** Enterable buildings have a second door to the back or side wherever the ground allows, so a house is a route through the block as well as a place to search.
+- **Inside is the close-range layer.** The open streets and squares are for long sightlines; interiors are for short, sharp, vertical fights: galleries over halls, a loft over half a warehouse, five floors of tower stair.
+
+### Building kinds
+
+| Kind | Size (bays × bays, 4 m each) | Floors you can reach | Where |
+|---|---|---|---|
+| Cottage | 1–2 × 1–2 | 1 | West bank, Ice Quarter, hill edges |
+| Town house | 2–3 × 2 | 2: trade room in front, kitchen and store behind, bedrooms over | everywhere |
+| Hall (inn / guild) | 3–5 × 3 | ground hall with posts, kitchen off it, gallery round a double-height void | hill main streets, around the Market |
+| Market hall | 3 × 2 | open arcades below, a loft above | the Market |
+| Warehouse | 3–6 × 3 | aisles of crates and sacks, a loft over the back half | the Quay |
+| Tower house | 2 × 2 | 4–6, a stair turning round the walls with a landing each floor | the hill |
+| Chapel | 2 × 3–4 | one tall nave: pews, altar, the saints, a belfry | hill and west bank |
+
+About a third of the town's street houses can be entered, plus every hall, market hall, warehouse, tower house and chapel. Ruins can't be.
+
+### How it is built
+
+- `src/scenes/interior.js` turns a building into a plan: floors, rooms, partitions with doorways, stairs, open voids with rails, and furniture placed against walls and clear of doors, windows and stairs.
+- `src/scenes/town.js` turns the plan into walls with gaps, furniture boxes, and floor heights (`ground()` reads the floors and stairs). Doors open only where the ground outside is within reach, and stone steps are added where the street is lower.
+- Inside surfaces are flagged (tint.w above 1.5) so no snow lies indoors and the frost is lighter. Interiors draw only within about 46 m.

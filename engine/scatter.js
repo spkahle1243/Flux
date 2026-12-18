@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 const V = new THREE.Vector3(), S = new THREE.Sphere(), F = new THREE.Frustum(), PM = new THREE.Matrix4();
 export class Scatter {
   constructor(parts, material, { near = 34, keep = 50, shadows = true, groupNear = 115 } = {}) { this.parts = parts; this.mat = material; this.near = near; this.keep = keep; this.shadows = shadows; this.groupNear = groupNear; this.group = new THREE.Group(); this.list = {}; this.sets = {}; this.stats = {}; this.groups = []; }
-  cluster(x, y, z, r) { this.groups.push({ c: new THREE.Vector3(x, y, z), r, on: true, vis: true }); return this.groups.length - 1; }
+  cluster(x, y, z, r, near = 0, obj = null) { this.groups.push({ c: new THREE.Vector3(x, y, z), r, on: true, vis: true, near, obj }); return this.groups.length - 1; }
   add(name, x, y, z, yaw = 0, s = 1, tint = null, opt = {}) { const p = this.parts[name]; if (!p) throw new Error('no part ' + name); const sx = Array.isArray(s) ? s : [s, s, s], m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(opt.rx || 0, yaw, opt.rz || 0, 'YXZ')), new THREE.Vector3(...sx)), c = V.set(...p.mid).applyMatrix4(m).clone(); (this.list[name] ||= []).push({ m, c, r: p.rad * Math.max(...sx.map(Math.abs)), t: tint || [1, 1, 1, Math.abs(Math.sin(x * 12.9 + z * 78.2 + y * 3.1) * 43758.5) % 1], far: opt.far ? 1 : 0, g: opt.grp ?? -1, px: opt.proxyOf ?? -1 }); }
   build() {
     for (const [name, items] of Object.entries(this.list)) this.sets[name] = this.parts[name].lods.map((g0, lod) => {
@@ -13,7 +13,7 @@ export class Scatter {
   }
   update(cam, bias = 1) {
     F.setFromProjectionMatrix(PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem); let tris = 0, parts = 0, calls = 0; const C = cam.position, gn = this.groupNear * Math.max(0.6, bias);
-    for (const g of this.groups) { const d = C.distanceTo(g.c) - g.r; g.on = d < gn; S.center.copy(g.c); S.radius = g.r; g.vis = d < this.keep || F.intersectsSphere(S); }
+    for (const g of this.groups) { const d = C.distanceTo(g.c) - g.r; g.on = d < (g.near ? g.near * Math.max(0.6, bias) : gn); S.center.copy(g.c); S.radius = g.r; g.vis = d < this.keep || F.intersectsSphere(S); if (g.obj) g.obj.visible = g.on && g.vis; }
     for (const [name, items] of Object.entries(this.list)) {
       const sets = this.sets[name], n = sets.length, k = new Int32Array(n);
       for (const i of items) {

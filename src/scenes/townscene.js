@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { vec4, positionWorld, output } from 'three/tsl';
 import { Town, RIVER, ICE_Y, BRIDGE, GLACIER, PLAZAS } from './town.js';
+import { buildInterior, Mesher, SIDES as SD } from './interior.js';
 import { surfaceMaterial, L, haze } from '../../engine/surfaces.js';
 import { skyNode } from '../../engine/sky.js';
 import { snowfall } from '../../engine/snowfall.js';
@@ -13,9 +14,9 @@ import { hash } from '../core/math.js';
 const WASH = [[1.02, 0.98, 0.9], [1.06, 0.97, 0.84], [0.9, 0.93, 0.95], [1.03, 0.92, 0.87], [0.92, 0.95, 0.88], [0.84, 0.86, 0.9], [1.06, 1.03, 0.97]];
 const SURF = { paving: 5, rock: 7, ice: 10, snow: 6 };
 // a plain mesh in the kit's own vertex format, so the one painted material can draw it
-function painted(P, Nn, UV, layer, ao, idx) {
+function painted(P, Nn, UV, layer, ao, idx, tint = [1, 1, 1, 0.5]) {
   const n = P.length / 3, N = new Int8Array(n * 4), A = new Uint8Array(n * 4), T = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) { N[i * 4] = Math.round(Nn[i * 3] * 127); N[i * 4 + 1] = Math.round(Nn[i * 3 + 1] * 127); N[i * 4 + 2] = Math.round(Nn[i * 3 + 2] * 127); A[i * 4] = layer; A[i * 4 + 1] = Math.round((ao[i] ?? 1) * 255); A[i * 4 + 3] = 128; T.set([1, 1, 1, 0.5], i * 4); }
+  for (let i = 0; i < n; i++) { N[i * 4] = Math.round(Nn[i * 3] * 127); N[i * 4 + 1] = Math.round(Nn[i * 3 + 1] * 127); N[i * 4 + 2] = Math.round(Nn[i * 3 + 2] * 127); A[i * 4] = typeof layer === 'number' ? layer : layer[i]; A[i * 4 + 1] = Math.round((ao[i] ?? 1) * 255); A[i * 4 + 3] = 128; T.set(tint, i * 4); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UV), 2)); g.setAttribute('surf', new THREE.BufferAttribute(A, 4, true)); g.setAttribute('tint', new THREE.BufferAttribute(T, 4)); g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1)); g.computeBoundingSphere(); return g;
 }
 function terrainMesh(t, mat) {
@@ -48,12 +49,12 @@ function compose(S, h, k) {
   const row = (side, n, y, o, scY = 1, skip = 0, scZ = 1) => { const [nx, nz, Ls, yl] = sides[side], cnt = Math.round(Ls / 4), nm0 = typeof n === 'function' ? n(0, 1) : n, sx = (Ls + 2 * (o + (/^u_(timber|twin|oriel)/.test(nm0 || '') ? jet : 0))) / Ls, tx = Math.cos(yl), tz = -Math.sin(yl), half = (nx ? W0 : D0) / 2 + o;
     for (let i = 0; i < cnt; i++) { if (skip && r(side * 31 + i * 7 + y) < skip) continue; const a = (-Ls / 2 + 4 * (i + 0.5)) * sx, nm = typeof n === 'function' ? n(i, cnt) : n; if (!nm) continue; put(nm, nx * half + tx * a, y, nz * half + tz * a, yl, [sx, scY, scZ]); } };
   // ground floor and its footing
-  const door = Math.floor(r(1) * h.b), front = (i) => (i === door && h.row === 0 ? PICK(rich ? ['g_door', 'g_door', 'g_open', 'g_plaindoor'] : ['g_plaindoor', 'g_plaindoor', 'g_open'], r(2)) : PICK(rich ? ['g_window', 'g_window2', 'g_window', 'g_niche', 'g_plain'] : ['g_plain', 'g_plain', 'g_window'], r(10 + i)));
-  for (let sd = 0; sd < 4; sd++) { row(sd, sd === 0 ? front : (i) => (r(20 + sd * 5 + i) < 0.82 ? 'g_plain' : 'g_window'), h.y, 0); row(sd, 'footing', h.y, 0); }
+  const bay = (sd) => (i) => { const kd = h.bays[sd][i], q = r(10 + sd * 7 + i); return kd === 'door' ? 'g_open' : kd === 'closed' ? (h.row === 0 && sd === 0 ? (rich ? (q < 0.7 ? 'g_door' : 'g_plaindoor') : 'g_plaindoor') : 'g_plain') : kd === 'arc' ? 'g_arcade' : kd === 'niche' ? 'g_niche' : kd === 'win' ? (h.enter || rich ? (q < 0.5 ? 'g_window' : 'g_window2') : 'g_plain') : 'g_plain'; };
+  for (let sd = 0; sd < 4; sd++) { row(sd, bay(sd), h.y, 0); row(sd, 'footing', h.y, 0); }
   for (const [qx, qz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) put('quoin', (qx * W0) / 2, h.y, (qz * D0) / 2, 0);
   // the floors above, stepping out if they are timber
-  let y = h.y + 4.2, o = 0; const U = { timber: [PICK(['u_timber', 'u_timberx', 'u_timberk', 'u_twin'], r(3)), PICK(['u_twin', 'u_timberx'], r(4))], plaster: [PICK(['u_plaster', 'u_plaster1'], r(5)), 'u_plaster1'], stone: ['u_stone', 'u_stone'] }[h.style];
-  for (let f = 1; f <= h.up; f++) { const last = f === h.up && h.ruin, gone = Math.floor(r(90 + f) * 4); for (let sd = 0; sd < 4; sd++) { if (last && (sd === gone || sd === (gone + 1) % 4)) continue; row(sd, sd === 0 ? (i) => (f === 1 && h.b > 1 && h.style === 'timber' && i === 1 && r(6) < 0.3 ? 'u_oriel' : U[0]) : U[1], y, o, 1, 0); } o += jet; y += 3.2; }
+  let y = h.y + 4.2, o = 0; const U = h.U;
+  for (let f = 1; f <= h.up; f++) { const last = f === h.up && h.ruin, gone = Math.floor(r(90 + f) * 4); for (let sd = 0; sd < 4; sd++) { if (last && (sd === gone || sd === (gone + 1) % 4)) continue; row(sd, sd === 0 ? (i) => (f === 1 && i === h.oriel ? 'u_oriel' : U[0]) : U[1], y, o, 1, 0); } o += jet; y += 3.2; }
   top = y;
   if (h.ruin) { put('snowroof', 0, y - 0.9, 0, 0, [W0 / 4, 1.5, D0 / 4]); put('heap', 0, h.y, D0 / 2 + 1.2, r(7) * 6, 1.1); }
   else { // the roof
@@ -63,6 +64,7 @@ function compose(S, h, k) {
     else { row(1, E, y, o, sy, 0, sz); row(3, E, y, o, sy, 0, sz); for (const sd of [0, 2]) { const [, nz, , yl] = sides[sd]; put('r_end', 0, y, nz * (D0 / 2 + o), yl, [Fs / 8, sy, 1]); } }
     if (h.broken) put('snowroof', 0, y - 1.2, 0, 0, [W0 / 4.4, 1.2, D0 / 4.4]);
     if (h.chimney) put('chimney', (g ? 0 : W0 * 0.22) * (r(8) < 0.5 ? -1 : 1), y + roofH * 0.9 - 0.7, g ? D0 * 0.2 : 0, 0);
+    if (h.kind === 'chapel') put('tower2', 0, y + roofH * 0.55, D0 / 2 - 2.2, 0, [0.42, 0.42, 0.42]);
     if (h.banner) put('banner', 0, h.y + 4.2 + 3.2 * Math.max(0, h.up - 1) + 1.4, D0 / 2 + o + 0.05, 0);
   }
   // what the cold did to it
@@ -71,7 +73,33 @@ function compose(S, h, k) {
   if (h.sheath) { const sd = Math.floor(r(70) * 4), [nx, nz, Ls, yl] = sides[sd]; put('sheath' + (r(71) < 0.5 ? 0 : 1), nx * ((nx ? W0 : D0) / 2 + 0.2), h.y - 0.6, nz * ((nz ? D0 : W0) / 2 + 0.2), yl, [Ls / 4.4, 0.8 + r(72) * 0.9, 1]); }
   if (h.ward === 'ice' && r(73) < 0.5) put('icecol' + Math.floor(r(74) * 3), (r(75) - 0.5) * W0, h.y - 1, (r(76) - 0.5) * D0, r(77) * 6, [1.1, 0.5 + r(78) * 0.5, 1.1]);
   // and how it looks from a long way off
+  if (h.enter) interior(S, h, k, tint);
   if (grp >= 0) { const Ht = top - h.y + roofH, PX = h.style === 'timber' ? (h.up >= 2 ? ['house0', 6.5, 8, 15.5] : ['house2', 8, 7.5, 16.6]) : h.up >= 2 ? ['house4', 7, 12, 16] : ['house3', 6, 7, 12.4]; S.add(PX[0], h.x, h.y, h.z, h.yaw, [W0 / PX[1], Ht / PX[3], D0 / PX[2]], tint, { proxyOf: grp, far: 1 }); }
+}
+// ---- inside: walls, floors, stairs from the plan, and what was left in the rooms ----
+const SPLIT = { pew: [0.85, 1, 1] };
+function interior(S, h, k, tint) {
+  const P = h.plan, M = buildInterior(h, P), n = M.P.length / 3, Pw = new Float32Array(n * 3), Nw = new Float32Array(n * 3), c = h.c, s = h.s;
+  for (let i = 0; i < n; i++) { const x = M.P[i * 3], y = M.P[i * 3 + 1], z = M.P[i * 3 + 2], nx = M.N[i * 3], nz = M.N[i * 3 + 2]; Pw[i * 3] = h.x + x * c + z * s; Pw[i * 3 + 1] = y; Pw[i * 3 + 2] = h.z - x * s + z * c; Nw[i * 3] = nx * c + nz * s; Nw[i * 3 + 1] = M.N[i * 3 + 1]; Nw[i * 3 + 2] = -nx * s + nz * c; }
+  const wash = [0.62 + tint[0] * 0.3, 0.6 + tint[1] * 0.3, 0.58 + tint[2] * 0.3, 2.0 + h.tint * 0.5], mesh = new THREE.Mesh(painted(Pw, Nw, M.U, M.L, M.A, M.I, wash), S.mat); mesh.castShadow = true; mesh.receiveShadow = true;
+  const g = S.cluster(h.x, h.y + 4, h.z, h.R + 1, 46, mesh); S.interiors = (S.interiors || []); S.interiors.push(mesh); S.group.add(mesh);
+  const dark = [0.78, 0.74, 0.7, 2.5], add = (nm, lx, ly, lz, yaw, sc = 1, o = {}) => S.add(nm, h.x + lx * c + lz * s, ly, h.z - lx * s + lz * c, h.yaw + yaw, sc, dark, { grp: g, ...o });
+  for (const it of P.items) { const fl = P.floors[it.f], sc = it.s ?? SPLIT[it.n] ?? 1, nm = it.n === 'firepit' ? 'firepit' : it.n;
+    if (it.hang) add('wheel', it.x, fl.y + fl.H - 1.15, it.z, 0, 1);
+    else if (it.tip) add(nm, it.x, fl.y + (nm === 'stool' ? 0.22 : 0.3), it.z, it.yaw, sc, { rz: nm === 'table' ? 0 : 1.45, rx: nm === 'table' ? 0.0 : 0 });
+    else add(nm, it.x, fl.y, it.z, it.yaw, sc); }
+  if (P.tale === 'barricade') { const d = P.floors[0].wall[0].find((w) => w[4] === 'door'); if (d) add('crates', (d[0] + d[1]) / 2, h.y, P.floors[0].R.z1 - 1.3, 0.2, [0.9, 1, 0.8]); }
+  if (P.tale === 'snow' || h.broken) { const top = P.floors[P.floors.length - 1]; add('drift0', -4 * h.b * 0.05 + 1, top.y, (4 * h.deep) * 0.12, 0.6, [1.2, 1.1, 1.0]); }
+}
+// ---- steps up to the doors that stand above the street ----
+function stoops(town, mat) {
+  const M = new Mesher(null), P = [], N = [], U = [], Ly = [], A = [], I = [];
+  for (const zn of town.zoneList) { const h = zn.h, W0 = 4 * h.b, D0 = 4 * h.deep; for (const q of h.stoops) {
+    const [nx, nz, , , tx, tz] = SD[q.sd], half = (nx ? W0 : D0) / 2, n = Math.ceil(q.drop / 0.19), rise = q.drop / n, L = town.stoopLen(q.drop), b0 = M.P.length / 3;
+    for (let k = 0; k <= n; k++) { const n0 = k === 0 ? 0 : 0.45 + (k - 1) * 0.3, top = h.y - rise * k + 0.02, lo = top - Math.max(0.6, q.drop - rise * k + 0.6), u0 = q.u - q.w - 0.2, u1 = q.u + q.w + 0.2, a0 = half + n0, a1 = half + L; if (a1 - a0 < 0.05) continue;
+      if (nz) M.box(Math.min(tx * u0, tx * u1), lo, Math.min(nz * a0, nz * a1), Math.max(tx * u0, tx * u1), top, Math.max(nz * a0, nz * a1), 'ashlar'); else M.box(Math.min(nx * a0, nx * a1), lo, Math.min(tz * u0, tz * u1), Math.max(nx * a0, nx * a1), top, Math.max(tz * u0, tz * u1), 'ashlar'); }
+    for (let i = b0; i < M.P.length / 3; i++) { const x = M.P[i * 3], z = M.P[i * 3 + 2], ax = M.N[i * 3], az = M.N[i * 3 + 2]; M.P[i * 3] = h.x + x * h.c + z * h.s; M.P[i * 3 + 2] = h.z - x * h.s + z * h.c; M.N[i * 3] = ax * h.c + az * h.s; M.N[i * 3 + 2] = -ax * h.s + az * h.c; } } }
+  if (!M.I.length) return new THREE.Group(); const m = new THREE.Mesh(painted(M.P, M.N, M.U, M.L, M.A, M.I), mat); m.castShadow = true; m.receiveShadow = true; return m;
 }
 // ---- the whole valley ----------------------------------------------------------------------------
 export function buildValley(st, kit, tex, vol, { phone = false } = {}) {
@@ -86,7 +114,7 @@ export function buildValley(st, kit, tex, vol, { phone = false } = {}) {
   { const [sx, sz] = GLACIER.snout, [hx, hz] = GLACIER.head, L2 = Math.hypot(hx - sx, hz - sz), dx = (sx - hx) / L2, dz = (sz - hz) / L2; S.add('glacier', (sx + hx) / 2, 61, (sz + hz) / 2, Math.atan2(-dz, dx), [L2 / 90, 1.05, 2.75], null, { rz: -0.37, far: 1 }); for (let i = 0; i < 9; i++) { const a = hash(i, 3) * 6.28, d = 10 + hash(i, 4) * 22; S.add('icecol' + (i % 3), sx + Math.cos(a) * d, town.ground(sx + Math.cos(a) * d, sz + Math.sin(a) * d) - 2, sz + Math.sin(a) * d, a * 3, [2.2, 0.6 + hash(i, 5), 2.2]); } }
   for (const p of town.props) S.add(p.n, p.x, p.y, p.z, p.yaw, p.s);
   for (const tr of town.trees) S.add(tr.n, tr.x, tr.y, tr.z, tr.yaw, tr.s, null, { far: Math.hypot(tr.x - 20, tr.z) > 360 ? 1 : 0 });
-  const root = new THREE.Group(); root.add(S.build());
+  const root = new THREE.Group(); root.add(S.build()); root.add(stoops(town, mat));
   // ground, streets, squares, the river
   root.add(terrainMesh(town, mat)); for (const s of town.streets) root.add(ribbon(town, mat, s.p, s.hw, SURF.paving)); for (const p of PLAZAS) root.add(disc(town, mat, p.x, p.z, p.r * (p.walls ? 0.98 : 0.92), SURF.paving));
   { const pts = []; for (let z = -1700; z <= 1700; z += 6) { const a = RIVER(z - 3), b = RIVER(z + 3), l = Math.hypot(b - a, 6); pts.push({ x: RIVER(z), z, tx: (b - a) / l, tz: 6 / l }); } root.add(ribbon(town, mat, pts, 19, SURF.ice, 0, 3, 7, ICE_Y)); }
