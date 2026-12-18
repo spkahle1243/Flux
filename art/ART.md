@@ -1,6 +1,8 @@
 # The look of Flux: carved and hand-painted
 
-**One sentence.** A heavy, beautiful, buried empire, cut by hand and painted by hand, lit by small lamps that somebody is still keeping.
+**One sentence.** A heavy, beautiful town that everybody left, cut by hand and painted by hand, under an open winter sky. The only warm light in it belongs to someone who shouldn't be there.
+
+Layout and encounter rules are in `LEVELS.md`.
 
 ## Rules
 1. **Three depths.** Every view has a dark frame near you, pale air in the middle and one lit thing to walk towards.
@@ -8,8 +10,8 @@
 3. **Shapes first.** Slightly too heavy, slightly out of true. Stone bases lean in, timber floors step out, roofs kick at the eaves. If it does not read as an outline, it is not finished.
 4. **Paint, not photographs.** Every surface is laid down in brush strokes, broad first. Light is painted into edges and hollows.
 5. **Quiet walls, busy edges.** Detail gathers at doors, windows, eaves and hands. Large faces stay calm.
-6. **Shadows go blue, never grey. Lamps go gold, never orange.**
-7. **People are read at 50 m.** The player is goggles, a red scarf, a bedroll and one small lamp.
+6. **Shadows go blue, never grey. The only fire is gold.** Windows are dark and lanterns are dead. Frost lies on the stone, snow fills the streets, and paving shows only where people still walk.
+7. **People are read at 50 m.** The player is lean and dark: hood, goggles, a faded red wrap, a long coat cut ragged, a bow and quiver on the back.
 
 ## Targets, measured from the five reference paintings
 | | References | Version 0.1 | New look |

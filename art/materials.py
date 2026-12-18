@@ -120,7 +120,11 @@ def slate(s=141): return roof(s, ('#1f2326', '#33393d', '#485056', '#5a6165', '#
 def wool(s=151):
     """neutral cloth and hide for people; tinted in the game"""
     m = fbm(9, s, 5); w = fbm(24, s + 3, 3, fy=8); c = ramp(['#565350', '#827e78', '#a5a19a', '#bab6ae'], m * .55 + w * .5 - .03); return paint(c, .4 + w * .3 + m * .1, np.full((N, N), np.pi / 2) + (m - .5) * 1.2, np.full((N, N), 1.2), seed=s, jitter=.15, angj=.6)
-ORDER = [plaster, ashlar, rubble, timber, roof, paving, snow, rock, bronze, cloth, ice, frieze, glass, slate, wool]
+def pine(s=161):
+    """fir needles in hanging tiers, nearly black, with cold light on the upper edges"""
+    m = fbm(12, s, 5); tier = (Y * 6 + (fbm(4, s + 3, 3) - .5) * .5) % 1; drop = sm(.0, .85, tier); strand = fbm(80, s + 5, 3, fy=6); c = ramp(['#0c1310', '#16211b', '#22302a', '#36463c', '#5a6a63'], drop * .55 + strand * .4 + m * .2 - .12); edge = sm(.88, .99, tier); c = mix(c, hexc('#7d8f94') * np.ones((N, N, 3)), edge * .35 * (strand > .5))
+    return paint(c, .25 + drop * .5 + strand * .2, np.full((N, N), np.pi / 2) + (strand - .5) * .5, np.full((N, N), .9), layers=[(40, 90, 0, 2.2, .85), (18, 46, .02, 2.2, .85), (8, 26, .03, 2, .85), (4, 14, .04, 1.8, .9)], seed=s, jitter=.16, angj=.35)
+ORDER = [plaster, ashlar, rubble, timber, roof, paving, snow, rock, bronze, cloth, ice, frieze, glass, slate, wool, pine]
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); pick = sys.argv[2:]
     for f in ORDER:

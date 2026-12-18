@@ -194,3 +194,44 @@ def bench(k): [k.block(sx * .75, 0, 0, .16, .46, .42, 'ashlar', bev=.04) for sx 
 def stairs(k, n=8, w=4, rise=.2, run=.36):
     for i in range(n): k.block(0, i * run + run / 2, -.4, w, run + .06, (i + 1) * rise + .4, 'ashlar', bev=.035, jit=.008)
 def floor_(k, s=4): k.grid(lambda u, v: (-s / 2 + s * u, -s / 2 + s * v, .05 * mn.noise(Vector((u * 2, v * 2, 0))) * (1 - (2 * u - 1) ** 4) * (1 - (2 * v - 1) ** 4)), 6, 6, 'paving', uv=lambda u, v: (s * u, s * v), off=(0, 0))
+# --- pieces for free-standing houses on uneven ground --------------------------------------
+def g_plain(k, door=False):
+    """a side or back bay: plain stone, one small window or a plank door"""
+    pier(k); k.panel(-2, 2, 0, G - .3, 0, 'ashlar', .5, off=(k.r.random() * 4, k.r.random() * 4)); plinth(k, -1.7, 2, skip=(-.8, .8) if door else None)
+    if door:
+        for sx in (-1, 1): k.block(sx * .74, -.09, 0, .30, .26, 2.35, 'ashlar', bev=.04)
+        k.block(0, -.12, 2.35, 1.9, .32, .32, 'ashlar', bev=.045); n = 5
+        for i in range(n): k.block(-.58 + 1.16 * (i + .5) / n, -.03, 0, 1.16 / n - .012, .08, 2.34, 'timber', bev=.015, jit=.008, rnd=.05)
+        k.block(0, -.08, .5, 1.2, .04, .12, 'bronze', bev=.01); k.block(0, -.08, 1.8, 1.2, .04, .12, 'bronze', bev=.01)
+    else: window(k, k.r.uniform(-.45, .45), 1.55, .72, 1.05, 0)
+    cornice(k, band=None); k.icicles(-1.9, 1.9, -.48, G - .28, 7, .5)
+def r_end(k, W=8.0, H=4.9):
+    """the triangle of wall under a gable"""
+    h = W / 2; k.grid(lambda u, v: ((-h + W * u) * (1 - v), 0, -.05 + (H + .1) * v), 8, 8, 'plaster', off=(k.r.random() * 4, k.r.random() * 4)); k.block(0, -.04, -.1, W, .18, .24, 'timber', bev=.03)
+    for sx in (-1, 1): k.beam(sx * (h - .15), .1, sx * .2, H - .35, .2, .11, 0, bow=.06 * sx)
+    k.block(0, -.04, H * .42, W * .56, .16, .19, 'timber', bev=.03); k.block(0, -.04, .1, .2, .15, H * .9, 'timber', bev=.03); k.block(-.7, -.04, .12, .18, .15, H * .42, 'timber', bev=.03)
+    leaded(k, .62, .7, .62, .95, -.05); k.block(.62, -.1, .58, .95, .26, .12, 'timber', bev=.02); k.snowcap(.25, 1.0, -.22, 0, .7, .06)
+def r_broken(k, mat='roof', D=4.0, H=4.9):
+    """a roof that the snow has broken: the lower courses hang on, the rafters stand bare"""
+    sag = .16; f = lambda u, v: (-2 + 4 * u, -.85 + (D + .85) * v, -.18 + (H + .18) * v - .5 * (H + .18) * .16 * math.sin(pi * min(1, v)) - sag * math.sin(pi * u) * math.sin(pi * v))
+    cut = k.r.uniform(.28, .45); k.grid(lambda u, v: f(u, v * cut), 6, 3, mat, uv=lambda u, v: (4 * u, v * cut * 6.4))
+    k.grid(lambda u, v: f(u * .34, cut + v * (1 - cut)), 2, 4, mat, uv=lambda u, v: (u * 1.4, 4 + v * 4))
+    L = math.hypot(D + .85, H + .18); a = math.atan2(H + .18, D + .85)
+    for x in (-.55, .35, 1.25):
+        if k.r.random() < .8: k.at(x, -.85, -.18, rx=a); k.block(0, L * .5, -.17, .15, L * k.r.uniform(.55, 1.0), .16, 'timber', bev=.02); k.pop()
+    k.block(0, -.80, -.30, 4, .09, .18, 'timber', bev=.02); k.icicles(-1.95, 1.95, -.84, -.27, 10, .8)
+    k.grid(lambda u, v: (lambda p: (p[0], p[1], p[2] + .05 + .12 * math.sin(pi * v)))(f(u, v * cut * .9)), 8, 3, 'snow', uv=lambda u, v: (u * 4, v * 2))
+def footing(k): k.block(0, .18, -8, 4.04, .56, 8.06, 'rubble', bev=.05, jit=.02)
+def pedestal(k):
+    k.block(0, 0, 0, 2.1, 2.1, .45, 'ashlar', bev=.06); k.block(0, 0, .45, 1.55, 1.55, 2.0, 'ashlar', bev=.05); k.block(0, 0, 2.45, 1.95, 1.95, .32, 'ashlar', bev=.06); k.snowcap(-.98, .98, -.98, .98, 2.77, .16)
+    k.grid(lambda u, v: (-.6 + 1.2 * u, -.785, .8 + 1.1 * v), 1, 1, 'frieze', uv=lambda u, v: (u * .6, .5 + v * .24), off=(0, 0))
+def tent(k):
+    """a lean shelter of stitched canvas over two poles: somebody is camped here"""
+    L, W, H = 3.4, 2.8, 1.75
+    for sx in (-1, 1): k.grid(lambda u, v: (-L / 2 + L * u, sx * W / 2 * (1 - v), H * v - .10 * math.sin(pi * u) * math.sin(pi * v) + .03 * math.sin(u * 23)), 8, 4, 'wool', uv=lambda u, v: (u * L, v * 1.8), double=True, rnd=(4 + .5) / 8)
+    for sx in (-1, 1): k.block(sx * (L / 2 - .05), 0, 0, .09, .09, H + .2, 'timber', bev=.02)
+    k.block(0, 0, H - .02, L + .5, .09, .09, 'timber', bev=.02); k.snowcap(-1.6, 1.6, -.9, .0, H * .45, .1); k.at(.3, 0, 0); k.block(0, 0, 0, .8, .9, .25, 'wool', bev=.04, rnd=(0 + .5) / 8); k.pop()
+def firepit(k):
+    for i in range(11): a = 2 * pi * i / 11; k.at(math.cos(a) * .78, math.sin(a) * .78, -.05, rz=a + k.r.random()); k.block(0, 0, 0, .34, .26, .24, 'rubble', bev=.05, jit=.03); k.pop()
+    k.grid(lambda u, v: (math.cos(u * 2 * pi) * .72 * v, math.sin(u * 2 * pi) * .72 * v, .04 + .06 * (1 - v)), 12, 2, 'rubble', uv=lambda u, v: (u * 2, v))
+    for i in range(4): k.at(0, 0, .12 + i * .04, rz=i * .8 + .3, rx=.25); k.block(0, 0, 0, 1.0, .12, .12, 'timber', bev=.02, rnd=.01); k.pop()

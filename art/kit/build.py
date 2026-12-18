@@ -2,8 +2,8 @@
 Each piece is cut, bevelled and knocked slightly out of true, the way a mason or carpenter would leave it."""
 import bpy, bmesh, math, random, numpy as np, struct, json
 from mathutils import Matrix, Vector, noise as mn
-MAT = {n: i for i, n in enumerate('plaster ashlar rubble timber roof paving snow rock bronze cloth ice frieze glass slate wool'.split())}
-SCALE = dict(plaster=4, ashlar=4.4, rubble=4, timber=2.2, roof=3.4, slate=3.4, paving=5, snow=5, rock=8, bronze=1.6, cloth=3, ice=7, frieze=4, glass=2.1, wool=1.4)
+MAT = {n: i for i, n in enumerate('plaster ashlar rubble timber roof paving snow rock bronze cloth ice frieze glass slate wool pine'.split())}
+SCALE = dict(plaster=4, ashlar=4.4, rubble=4, timber=2.2, roof=3.4, slate=3.4, paving=5, snow=5, rock=8, bronze=1.6, cloth=3, ice=7, frieze=4, glass=2.1, wool=1.4, pine=2.6)
 pi = math.pi
 class Kit:
     def __init__(s, name, seed=1, lod=0): s.name = name; s.r = random.Random(seed); s.lod = lod; s.P = []; s.N = []; s.UV = []; s.A = []; s.xf = Matrix(); s.stack = []; s.seed = seed

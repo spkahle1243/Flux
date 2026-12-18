@@ -196,3 +196,23 @@ def shards(k): # ice that has come down
 def stair4(k): # one cell of stairs climbing 1 m towards the back; the game stretches it to fit
     n = 10
     for i in range(n): k.block(0, -2 + .4 * i + .2, -.9, 4.0, .44, .9 + (i + 1) / n, 'ashlar', bev=.03, jit=.006)
+def glacier(k, L=90, W=42, H=26, seed=1):
+    """the ice that came down the side valley and did not stop at the town"""
+    sd = seed * 4.7; nz = lambda a, b, c: mn.noise(Vector((a + sd, b, c)))
+    def f(u, v):
+        x = -L / 2 + L * u; a = pi * v; t = max(0, 1 - u ** 7) ** .5; w = W / 2 * (.7 + .3 * (1 - u)) * max(0.02, 1 - u ** 10) ** .3 * (1 + .10 * nz(x * .04, v * 3, 1)); h = H * t * (1 + .16 * nz(x * .03, v * 4, 2) + .06 * nz(x * .2, v * 9, 3))
+        crev = 2.2 * max(0, math.sin(x * .42 + 3 * nz(x * .05, v * 2, 4))) ** 12 * math.sin(a) ** 2 * t; flute = .9 * abs(nz(x * .02, a * 3, 5)) * math.sin(a); return (x, math.cos(a) * (w + flute), math.sin(a) ** .75 * h - crev - 3)
+    k.grid(f, 90 if not k.lod else 36, 28 if not k.lod else 12, 'ice', uv=lambda u, v: (u * L, v * W * 1.4), flip=True)
+def span(k, L=14, h=8.6, th=6.6):
+    viaduct(k, span=L, h=h, th=th)
+def bridgepier(k, th=6.6):
+    k.block(0, 0, -7, 3.4, th + 1.2, 7.6, 'ashlar', bev=.1, taper=.95)
+    for sy in (-1, 1): k.lathe([(1.75, -7), (1.65, .35), (.15, 1.7)], 3, 'ashlar', 0, sy * (th / 2 + .6), 0, ang=(pi / 2 if sy > 0 else -pi / 2))
+
+def pine(k, seed=0, H=15):
+    """a fir loaded with snow, its tiers hanging"""
+    r = random.Random(seed); k.lathe([(.36, -.6), (.26, H * .45), (.07, H)], 6 if k.lod < 2 else 4, 'timber')
+    tiers = (11, 7, 4)[k.lod]; nu = (16, 9, 6)[k.lod]
+    for i in range(tiers):
+        t = i / tiers; z0 = H * (.16 + .80 * t); R = 3.3 * (1 - t) ** .95 + .35; dr = (1.5 * (1 - t) + .5); ph = r.random() * 6; jag = r.uniform(.12, .22)
+        k.grid(lambda u, v: (lambda a, q: (math.cos(a) * q, math.sin(a) * q, z0 - dr * v ** 1.5 + .25 * (1 - v)))(u * 2 * pi, R * v * (1 + jag * math.sin(u * 2 * pi * 7 + ph) + .08 * math.sin(u * 2 * pi * 3 + ph))), nu, 2, 'pine', uv=lambda u, v: (u * R * 2.4, v * 1.3 + i * .4), double=True)
