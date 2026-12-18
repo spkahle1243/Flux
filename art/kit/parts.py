@@ -282,3 +282,75 @@ def wheel(k): # a candle wheel hung from the beams, every candle burnt out
     k.lathe([(.85, 0), (.85, .06), (.8, .06), (.8, 0)], 16, 'bronze'); k.block(0, 0, .03, 1.6, .04, .04, 'bronze'); k.block(0, 0, .03, .04, 1.6, .04, 'bronze'); k.block(0, 0, .05, .03, .03, 2.0, 'bronze')
     for i in range(8): a = i * pi / 4; k.lathe([(.04, .06), (.03, .2)], 5, 'plaster', math.cos(a) * .82, math.sin(a) * .82, 0)
 def loom(k): [k.block(sx * .8, 0, 0, .1, .9, 1.9, 'timber') for sx in (-1, 1)]; [k.block(0, y, z, 1.7, .08, .08, 'timber') for y, z in ((-.4, .8), (.4, .8), (0, 1.85), (0, .25))]; k.grid(lambda u, v: (-.7 + 1.4 * u, -.02, .85 + 1.0 * v), 1, 1, 'cloth', uv=lambda u, v: (u, v), double=True)
+
+# ---- more ways to build: plank sheds, slate-hung walls, galleries, shop fronts, battlements ----
+def planks(k, x0, x1, z0, z1, y=-.02, n=None, gaps=()):
+    """upright boards between x0 and x1, leaving the openings in gaps: (xa, xb, za, zb)"""
+    n = n or max(2, round((x1 - x0) / .29))
+    for i in range(n):
+        a = x0 + (x1 - x0) * i / n; b = x0 + (x1 - x0) * (i + 1) / n; m = (a + b) / 2; rnd = k.r.random(); spans = [(z0, z1)]
+        for (xa, xb, za, zb) in gaps:
+            if xa - .01 < m < xb + .01: spans = [s for sp in spans for s in ((sp[0], min(sp[1], za)), (max(sp[0], zb), sp[1])) if s[1] - s[0] > .05]
+        for (p, q) in spans: k.block(m, y, p, b - a - .014, .075, q - p, 'timber', bev=.012, jit=.012, rnd=rnd)
+def opening(k, x, z, w, h, y=-.02, glass=True, shut=0):
+    """a plain cut window in a board wall: frame, sill, glass set back, maybe a shutter hanging open"""
+    f = .12; k.block(x - w / 2 - f / 2, y - .06, z - .04, f, .16, h + .08, 'timber', bev=.02); k.block(x + w / 2 + f / 2, y - .06, z - .04, f, .16, h + .08, 'timber', bev=.02); k.block(x, y - .09, z - .13, w + .34, .26, .11, 'timber', bev=.025); k.block(x, y - .06, z + h, w + .3, .18, .12, 'timber', bev=.02)
+    if glass: k.panel(x - w / 2, x + w / 2, z, z + h, y + .14, 'glass', 9, glow=1); k.block(x, y + .1, z, .06, .07, h, 'timber', bev=.01)
+    if shut: k.at(x + shut * (w / 2 + .06), y - .05, z, rz=shut * 1.9); n = 4; [k.block(shut * (w / n) * (i + .5) * -1 if False else (w / n) * (i + .5) * (1 if shut < 0 else -1), 0, 0, w / n - .012, .05, h, 'timber', bev=.01, jit=.01) for i in range(n)]; k.pop()
+    k.snowcap(x - w / 2 - .17, x + w / 2 + .17, y - .22, y + .0, z - .07, .06)
+def g_plank(k, door=None):
+    """a bay of upright boards on a rubble sill: sheds, huts, the fish quarter"""
+    k.panel(-2, 2, 0, .62, 0, 'rubble', .5, off=(k.r.random() * 4, k.r.random() * 4)); k.block(0, -.07, .55, 4.04, .26, .16, 'timber', bev=.03)
+    gaps = [(-.9, .9, 0, 2.32)] if door else [(-.45, .45, 1.45, 2.45)]; planks(k, -1.9, 1.9, .71, G - .38, gaps=[(a, b, max(c, .71), d) for a, b, c, d in gaps])
+    for sx in (-1, 1): k.block(sx * 1.96, -.09, 0, .22, .22, G - .3, 'timber', bev=.03, jit=.01)
+    k.block(0, -.11, G - .44, 4.06, .24, .2, 'timber', bev=.03)
+    if door:
+        for sx in (-1, 1): k.block(sx * .98, -.09, .6, .16, .2, 1.74, 'timber', bev=.02)
+        k.block(0, -.1, 2.32, 2.2, .22, .16, 'timber', bev=.02); k.panel(-.9, .9, 0, .62, .25, 'paving', .5)
+        if door == 'closed': planks(k, -.9, .9, 0, 2.32, y=.06, n=5); k.block(0, -.0, .55, 1.7, .04, .11, 'bronze', bev=.01); k.block(0, -.0, 1.75, 1.7, .04, .11, 'bronze', bev=.01)
+    else: opening(k, 0, 1.45, .9, 1.0, shut=-1 if k.r.random() < .5 else 0)
+    k.icicles(-1.9, 1.9, -.24, G - .44, 6, .42)
+def u_plank(k):
+    """an upper floor of weatherboards, one small window"""
+    k.block(0, -.06, 0, 4.06, .24, .24, 'timber', bev=.03); planks(k, -1.9, 1.9, .24, F, gaps=[(-.45, .45, 1.1, 2.2)])
+    for sx in (-1, 1): k.block(sx * 1.96, -.09, 0, .2, .2, F, 'timber', bev=.03)
+    opening(k, 0, 1.1, .9, 1.1, shut=1 if k.r.random() < .4 else 0)
+def u_slate(k):
+    """an upper floor hung with slates against the weather"""
+    k.block(0, -.07, 0, 4.06, .26, .22, 'timber', bev=.03)
+    for (a, b) in ((-2, -.62), (.62, 2)): k.panel(a, b, .22, F, -.05, 'slate', .5, off=(k.r.random() * 4, 0))
+    k.panel(-.62, .62, .22, 1.02, -.05, 'slate', .5); k.panel(-.62, .62, 2.62, F, -.05, 'slate', .5); window(k, 0, 1.05, 1.1, 1.5, -.05); k.panel(-.55, .55, 1.05, 2.55, .04, 'glass', 9, glow=1)
+def u_gallery(k):
+    """a timber gallery along an upper floor, roofed over: somewhere to hang washing and watch the street"""
+    out = .95; k.panel(-2, 2, 0, F, 0, 'plaster', .5, off=(k.r.random() * 4, k.r.random() * 4)); frame(k, 0, (-1.98, -.8, .8), ((F - .22, .22), (.95, .16))); window(k, 0, 1.2, 1.15, 1.42, 0)
+    k.block(0, -out / 2, 0, 4.06, out, .16, 'timber', bev=.02)
+    for i in range(5): k.block(-2 + i, -out + .07, -.32, .14, .14, .4, 'timber', bev=.02)
+    for x in (-1.93, 0, 1.93): k.block(x, -out + .1, .16, .14, .14, F - .3, 'timber', bev=.025)
+    k.block(0, -out + .08, 1.02, 4.06, .1, .1, 'timber', bev=.02); k.block(0, -out + .08, .3, 4.06, .08, .08, 'timber', bev=.02)
+    for i in range(16): x = -1.88 + 3.76 * (i + .5) / 16; k.block(x, -out + .09, .38, .05, .05, .64, 'timber', bev=.008)
+    k.grid(lambda u, v: (-2.05 + 4.1 * u, -(out + .25) * v, F + .05 - .5 * v), 2, 1, 'slate', double=True); k.snowcap(-2, 2, -out - .2, -.1, F - .44, .1); k.icicles(-1.95, 1.95, -out - .22, F - .5, 9, .5)
+def g_shop(k, closed=False):
+    """a shop front: stone piers, a wide opening, a stall board let down on brackets and a shutter propped up above"""
+    for sx in (-1, 1): pier(k, sx * 1.72, h=G - .45, w=.56)
+    k.panel(-2, 2, 2.62, G - .3, 0, 'ashlar', .5, off=(k.r.random() * 4, 0)); k.panel(-2, 2, 0, .86, 0, 'ashlar', .5, off=(k.r.random() * 4, 0)); k.block(0, -.12, 2.58, 3.1, .3, .16, 'timber', bev=.03)
+    if closed: planks(k, -1.45, 1.45, .86, 2.58, y=.02, n=9); k.block(0, -.04, 1.6, 2.8, .04, .1, 'bronze', bev=.01)
+    else:
+        k.block(0, -.32, .8, 2.9, .62, .08, 'timber', bev=.015)
+        for sx in (-1, 1): k.beam(sx * 1.25, .3, sx * 1.25, .78, .08, .12, -.55)
+        k.at(0, -.05, 2.58, rx=-1.1); planks(k, -1.45, 1.45, 0, 1.05, y=0, n=9); k.pop()
+        for sx in (-1, 1): k.beam(sx * 1.3, 1.85, sx * 1.3, 2.55, .05, .05, -.75)
+        k.panel(-1.45, 1.45, .86, 2.58, .36, 'plaster', .5)
+    cornice(k, band=None); k.icicles(-1.9, 1.9, -.48, G - .28, 7, .5)
+def r_flat(k):
+    """a parapet with merlons round a flat roof: the watch towers and keeps"""
+    k.block(0, -.05, -.32, 4.06, .5, .3, 'ashlar', bev=.04); k.block(0, .14, -.02, 4.0, .4, .78, 'ashlar', bev=.035, jit=.01)
+    for i in range(4): k.block(-1.5 + i, .14, .76, .58, .42, .62, 'ashlar', bev=.04, jit=.012)
+    k.snowcap(-2, 2, -.06, .34, .76, .08)
+    for i in range(4): k.snowcap(-1.75 + i, -1.25 + i, -.06, .34, 1.38, .07)
+def barrel(k):
+    k.lathe([(.27, 0), (.33, .2), (.36, .43), (.33, .66), (.27, .86), (0, .87)], 12, 'timber')
+    for z in (.1, .76): k.lathe([(.32, z), (.345, z + .02), (.345, z + .06), (.32, z + .08)], 12, 'bronze')
+def oven(k):
+    """a baker's oven: a stone hearth with a domed chamber and a black mouth"""
+    k.block(0, 0, 0, 1.9, 1.5, .85, 'rubble', bev=.05); k.lathe([(.82, 0), (.78, .3), (.62, .62), (.36, .84), (0, .93)], 14, 'rubble', 0, .05, .85)
+    k.block(0, -.72, .9, .62, .12, .5, 'bronze', bev=.02); k.block(0, -.62, .85, .86, .22, .1, 'ashlar', bev=.02); k.block(.55, .55, .85, .3, .3, 1.5, 'ashlar', bev=.03)

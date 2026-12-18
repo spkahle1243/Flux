@@ -63,3 +63,31 @@ About a third of the town's street houses can be entered, plus every hall, marke
 - `src/scenes/interior.js` turns a building into a plan: floors, rooms, partitions with doorways, stairs, open voids with rails, and furniture placed against walls and clear of doors, windows and stairs.
 - `src/scenes/town.js` turns the plan into walls with gaps, furniture boxes, and floor heights (`ground()` reads the floors and stairs). Doors open only where the ground outside is within reach, and stone steps are added where the street is lower.
 - Inside surfaces are flagged (tint.w above 1.5) so no snow lies indoors and the frost is lighter. Interiors draw only within about 46 m.
+
+## The building catalogue (December, second pass)
+
+Every building is now a **type** (what it is for) built in a **style** (how its facade is made). Both are data in `src/scenes/arch.js`.
+
+- **30 types** (there were 7):
+  - homes: cottage, longhouse, fisher's hut, almshouse, town house, row house, merchant's house
+  - trades: shop, bakery, smithy, cooper, apothecary, chandler, butcher, weaver, tannery, brewery, granary, stable, warehouse, ice house
+  - halls: inn, tavern, guild hall, bathhouse, library, barracks, market hall
+  - others: chapel, tower house, watchtower
+  Each type has a footprint and height range, the quarters it belongs in, how likely you can go in, a floor-plan family and a trade that decides its furniture.
+- **12 styles** (there were 3): jettied timber, limewashed timber, plastered, ochre plaster, dressed stone, crow-stepped stone, battlemented stone, weatherboarded, slate-hung, galleried, shop-fronted timber, and boarded-and-slated. Each sets the ground-floor modules, the upper-floor modules, the limewash colours, the inside lining and the roof form.
+- **New kit modules:** plank walls (with a door, a shut door, or a window), weatherboarded and slate-hung upper floors, an upper gallery under a lean-to roof, a shop front (open, with its stall board down, or shuttered), a battlemented parapet, a barrel and a baker's oven.
+- **Roof forms:** eaves to the street, a gable to the street, crow-stepped gables, or flat behind battlements. A watchtower's flat roof is reached by an inside stair through a hatch.
+
+### Architectural rules the generator now keeps
+
+1. **Every building is closed.** Each building you can't enter still gets an inner skin: walls facing inward, a floor at every storey, and a ceiling under the roof. A broken roof shows the underside of what's left of it, and its gable ends from inside. You can't see through a building from any side.
+2. **Stairs are planned before rooms.**
+   - Every flight runs along a wall.
+   - It has a clear landing at least 1.15 m long before the first step, and an arrival area at the top.
+   - Where a straight flight won't fit, it turns a quarter on a corner landing.
+   - The first flight of a turning stair is kept short enough to leave headroom under the floor above.
+   - The hole in the floor above ends at the top step.
+3. **Keep-outs.** Partitions, doorways, posts, galleries and furniture keep out of stair landings, arrivals, exterior doorways and their approaches. A partition that would cut a stair isn't built.
+4. **Walkways.** Every room keeps a metre-wide walkway clear from each way in and out to its middle, so no table or cart can cut a room in two.
+5. **Doors stay usable.** Later buildings aren't built on an existing doorstep. Street clutter keeps clear of doors. A door that would open into a drop, into the hillside or into something solid becomes a window. Almshouse cells whose street door had to close get an inner doorway to the next cell.
+6. **Verification.** `npm run arch` walks every enterable building in three towns on a 0.3 m grid from its doors, using the player's own collision. It reports any floor or room that can't be reached and any furniture placed on a stair. All three towns currently pass with no problems.

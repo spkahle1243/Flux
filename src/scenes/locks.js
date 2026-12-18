@@ -2,7 +2,7 @@
 // Most doors stay open: a locked door should feel like a find, not a chore.
 import { SIDES, ITEM } from './interior.js';
 import { rng } from '../core/math.js';
-const NAME = { hall: (h) => (h.fn === 'inn' ? 'the inn' : 'the guild hall'), warehouse: () => 'the warehouse', tower: () => 'the tower house', chapel: () => 'the chapel', house: (h) => ({ smithy: 'the smithy', weaver: 'the weaver\u2019s house', shop: 'the shop', workshop: 'the workshop' }[h.fn] || 'the house'), market: () => 'the market hall', cottage: () => 'the cottage' };
+const NAME = { hall: (h) => (h.fn === 'inn' ? 'the inn' : 'the guild hall'), warehouse: () => 'the warehouse', tower: () => 'the tower house', chapel: () => 'the chapel', house: (h) => 'the ' + ({ home: 'house', counting: 'counting house', smithy: 'smithy', weaver: 'weaver\u2019s house' }[h.fn] || h.type), long: (h) => 'the ' + h.type, market: () => 'the market hall', cottage: () => 'the cottage' };
 const OWNERS = ['Harl', 'Venn', 'Osk', 'Mirel', 'Tobb', 'Saar', 'Ketter', 'Brannoc'];
 export function makeLocks(town, seed = 11) {
   const r = rng(seed), open = town.houses.filter((h) => h.enter), near = (x, z) => { let best = null, d0 = 1e9; for (const p of town.pois) { const d = Math.hypot(p.x - x, p.z - z); if (d < d0) { d0 = d; best = p; } } return best && d0 < 90 ? ' by ' + best.name : ''; };
