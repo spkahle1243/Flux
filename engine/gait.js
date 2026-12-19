@@ -13,13 +13,15 @@ export class Gait {
     this.lean = new Spring(1.8, 1.0); this.bank = new Spring(1.7, 1.0); this.drop = new Spring(3.0, 0.72); this.headY = new Spring(2.5, 1.0); this.cro = new Spring(3.5, 0.9); this.twist = new Spring(3, 0.9);
   }
   // b: the mover's state; look: where the camera looks (yaw), pitch
-  update(dt, b, look, pitch) {
+  update(dt, b, look, pitch, aim = 0) {
     if (!(dt > 0)) return { bob: 0, lean: this.lean.x, bank: this.bank.x, drop: this.drop.x }; for (const q of [this.lean, this.bank, this.drop, this.headY, this.cro, this.twist]) if (!Number.isFinite(q.x + q.v)) q.x = q.v = 0; if (!Number.isFinite(this.ph)) this.ph = 0;
     const p = this.p, s = Math.hypot(b.vx, b.vz), fx = -Math.sin(b.face), fz = -Math.cos(b.face), vf = b.vx * fx + b.vz * fz; this.t += dt;
     for (const e of b.ev) { if (e === 'land') this.drop.kick(-1.4 - b.land * 2); if (e === 'hardland') this.drop.kick(-3.2); if (e === 'jump') { this.drop.kick(0.7); this.lead = Math.sin(this.ph) > 0 ? 1 : -1; } if (e === 'mantle') this.drop.kick(0.8); }
     // ---- stride wheel: one full cycle (two steps) per cycle length, which grows with speed ----
     const grounded = !b.air && b.state === 'move', cyc = 0.9 + 0.38 * s + (b.crouch > 0.5 ? -0.2 : 0);
-    if (grounded) this.ph += (s * dt / cyc) * TAU; this.run += ((grounded ? ss(2.6, 4.8, s) : this.run) - this.run) * Math.min(1, dt * 6);
+    // facing one way and moving another (aiming): step backwards when going backwards, and swing the legs out to the side
+    const side = s > 0.3 ? (b.vx * -fz + b.vz * fx) / s : 0, back = s > 0.3 && vf < -0.35 * s ? -1 : 1; this.side = (this.side || 0) + (side - (this.side || 0)) * Math.min(1, dt * 8);
+    if (grounded) this.ph += back * (s * dt / cyc) * TAU; this.run += ((grounded ? ss(2.6, 4.8, s) : this.run) - this.run) * Math.min(1, dt * 6);
     const A = cl(cyc / (TAU * LEG), 0, 0.68) * ss(0.05, 0.9, s); this.amp += (A - this.amp) * Math.min(1, dt * 10); const a = this.amp, r = this.run, w = 1 - r;
     this.air += ((b.air ? 1 : 0) - this.air) * Math.min(1, dt * (b.air ? 12 : 9));
     // ---- the lean: into acceleration and into the turn, from the feet ----
@@ -67,8 +69,10 @@ export class Gait {
     const hy = this.headY.go(cl(wrap(look - b.face), -1.0, 1.0) * 0.7 * (b.state === 'move' ? 1 : 0.2), dt);
     // ---- apply ----
     p.bank.rotation.set(-lean, 0, bank); p.spin.position.y = spinY; p.spin.rotation.x = spin;
+    // an archer stands side-on to the target: the body turns, the feet turn back toward where they're walking
+    const mov = ss(0.2, 1.5, s), aY = -1.15 * aim * (1 - 0.45 * mov); this.aimYaw = (this.aimYaw || 0) + (aY - (this.aimYaw || 0)) * Math.min(1, dt * 10); hipYaw += this.aimYaw;
     p.hips.position.y = hipY - spinY; p.hips.rotation.set(hipX, hipYaw, hipZ);
-    p.lL.rotation.set(tL, 0, -0.03 - 0.04 * still); p.lR.rotation.set(tR, 0, 0.03 + 0.04 * still); p.kL.rotation.x = Math.min(0, kL); p.kR.rotation.x = Math.min(0, kR);
+    const sd = (this.side || 0) * a, ab = Math.sin(this.ph) * sd * 0.55; const ly = -this.aimYaw * (0.4 + 0.5 * mov); p.lL.rotation.set(tL * (1 - Math.abs(this.side || 0) * 0.55), ly, -0.03 - 0.04 * still - ab); p.lR.rotation.set(tR * (1 - Math.abs(this.side || 0) * 0.55), ly, 0.03 + 0.04 * still - ab); p.kL.rotation.x = Math.min(0, kL); p.kR.rotation.x = Math.min(0, kR);
     p.aL.rotation.set(aL, 0, zL); p.aR.rotation.set(aR, 0, zR); p.fL.rotation.x = eL; p.fR.rotation.x = eR;
     p.head.rotation.set(b.state === 'climb' ? 0.35 : cl(pitch * 0.45 + lean * 0.8 - hipX * 0.8, -0.5, 0.6), b.state === 'climb' ? 0 : hy - hipYaw * 0.8, -bank * 0.6);
     return { bob: hipY + spinY * 0, lean, bank, drop };

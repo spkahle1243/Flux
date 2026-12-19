@@ -47,7 +47,7 @@ export class Mover {
     else if (b.state === 'slide') { const s0 = this.speed, f = Math.atan2(b.vx, b.vz); let n = f; if (want > 0.1) n = f + Math.max(-1.8 * dt, Math.min(1.8 * dt, wrap(Math.atan2(dx, dz) - f))); const gA = w.ground(b.x + Math.sin(f) * 0.5, b.z + Math.cos(f) * 0.5, b.y + 0.5), slope = (b.y - gA) / 0.5; const s = Math.max(0, s0 - (M.slideFriction - slope * 9) * dt); b.vx = Math.sin(n) * s; b.vz = Math.cos(n) * s; b.face += wrap(Math.atan2(-b.vx, -b.vz) - b.face) * Math.min(1, dt * 10);
       if (s < M.slideMin || b.t > M.slideMax + Math.max(0, slope) * 1.5) { b.state = 'move'; b.t = 0; b.wantC = !this.clear(b.x, b.y, b.z) || want < 0.1; } }
     else { // ordinary running about
-      const cr = b.wantC && !b.air, top = (cr ? M.crouch : i.run ? M.sprint : want < 0.6 ? M.walk + (M.jog - M.walk) * Math.max(0, (want - 0.2) / 0.4) : M.jog) * (want > 0.12 ? 1 : 0) * (b.land > 0.6 ? 0.35 : 1);
+      const cr = b.wantC && !b.air, top = (i.aim ? Math.min(cr ? M.crouch : 2.4, 2.4) : cr ? M.crouch : i.run ? M.sprint : want < 0.6 ? M.walk + (M.jog - M.walk) * Math.max(0, (want - 0.2) / 0.4) : M.jog) * (want > 0.12 ? 1 : 0) * (b.land > 0.6 ? 0.35 : 1);
       // uphill is slower, downhill a little quicker
       const gA = w.ground(b.x + dx * 0.6, b.z + dz * 0.6, b.y + 0.6), slope = (gA - b.y) / 0.6, ts = top * Math.max(0.7, Math.min(1.08, 1 - slope * 0.4)), s = this.speed;
       if (b.air) { // a little air control, never faster than you were going
@@ -56,10 +56,11 @@ export class Mover {
         const tx = dx * ts, tz = dz * ts, d = (ts > s ? M.accel : M.brake) * dt, ex = tx - b.vx, ez = tz - b.vz, el = Math.hypot(ex, ez); if (el <= d) { b.vx = tx; b.vz = tz; } else { b.vx += (ex / el) * d; b.vz += (ez / el) * d; } b.skid = Math.max(0, b.skid - dt * 4);
       } else { // running: bend the run toward where you want to go, keep the speed; a hard reversal skids
         const cur = Math.atan2(b.vx, b.vz), tgt = Math.atan2(dx, dz), da = wrap(tgt - cur);
-        if (Math.abs(da) > 2.3 && s > 5.2) { const n = Math.max(0, s - M.skid * dt); b.vx *= n / s; b.vz *= n / s; b.skid = Math.min(1, b.skid + dt * 8); if (b.skid > 0.15 && !b.ev.includes('skid')) b.ev.push('skid'); }
+        if (Math.abs(da) > 2.3 && s > 5.2 && !i.aim) { const n = Math.max(0, s - M.skid * dt); b.vx *= n / s; b.vz *= n / s; b.skid = Math.min(1, b.skid + dt * 8); if (b.skid > 0.15 && !b.ev.includes('skid')) b.ev.push('skid'); }
         else { const rate = M.turnSlow + (M.turnFast - M.turnSlow) * Math.min(1, s / M.sprint), n = cur + Math.max(-rate * dt, Math.min(rate * dt, da)), sn = toward(s, ts, (ts > s ? M.accel : M.brake) * dt * (Math.abs(da) > 1.2 ? 0.6 : 1)); b.vx = Math.sin(n) * sn; b.vz = Math.cos(n) * sn; b.skid = Math.max(0, b.skid - dt * 5); }
       }
-      if (this.speed > 0.25 && b.skid < 0.3) b.face += wrap(Math.atan2(-b.vx, -b.vz) - b.face) * Math.min(1, dt * M.face); else if (want > 0.12 && this.speed <= 0.25) b.face += wrap(Math.atan2(-dx, -dz) - b.face) * Math.min(1, dt * M.face * 0.7);
+      if (i.faceTo != null) b.face += wrap(i.faceTo - b.face) * Math.min(1, dt * (i.aim ? 18 : 8));
+      else if (this.speed > 0.25 && b.skid < 0.3) b.face += wrap(Math.atan2(-b.vx, -b.vz) - b.face) * Math.min(1, dt * M.face); else if (want > 0.12 && this.speed <= 0.25) b.face += wrap(Math.atan2(-dx, -dz) - b.face) * Math.min(1, dt * M.face * 0.7);
     }
     // ---- move, with the walls ----
     const px = b.x, pz = b.z; w.move(b, b.vx * dt, b.vz * dt); if (dt > 0) { const mx = (b.x - px) / dt, mz = (b.z - pz) / dt, want2 = Math.hypot(b.vx, b.vz), got = Math.hypot(mx, mz); if (want2 > 0.5 && got < want2 * 0.98) { b.vx = mx; b.vz = mz; } } // a wall eats the speed you pushed into it

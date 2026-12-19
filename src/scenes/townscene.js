@@ -14,7 +14,7 @@ import { hash } from '../core/math.js';
 const WASH = [[1.02, 0.98, 0.9], [1.06, 0.97, 0.84], [0.9, 0.93, 0.95], [1.03, 0.92, 0.87], [0.92, 0.95, 0.88], [0.84, 0.86, 0.9], [1.06, 1.03, 0.97]];
 const SURF = { paving: 5, rock: 7, ice: 10, snow: 6 };
 // a plain mesh in the kit's own vertex format, so the one painted material can draw it
-function painted(P, Nn, UV, layer, ao, idx, tint = [1, 1, 1, 0.5]) {
+export function painted(P, Nn, UV, layer, ao, idx, tint = [1, 1, 1, 0.5]) {
   const n = P.length / 3, N = new Int8Array(n * 4), A = new Uint8Array(n * 4), T = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) { N[i * 4] = Math.round(Nn[i * 3] * 127); N[i * 4 + 1] = Math.round(Nn[i * 3 + 1] * 127); N[i * 4 + 2] = Math.round(Nn[i * 3 + 2] * 127); A[i * 4] = typeof layer === 'number' ? layer : layer[i]; A[i * 4 + 1] = Math.round((ao[i] ?? 1) * 255); A[i * 4 + 3] = 128; T.set(tint, i * 4); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UV), 2)); g.setAttribute('surf', new THREE.BufferAttribute(A, 4, true)); g.setAttribute('tint', new THREE.BufferAttribute(T, 4)); g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1)); g.computeBoundingSphere(); return g;

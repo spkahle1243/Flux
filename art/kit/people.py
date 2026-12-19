@@ -41,15 +41,7 @@ def hero_body(k):
     for i in range(5):
         o = np.array([(i % 3 - 1) * .022, 0, (i // 3 - .5) * .03]); a0 = qb + o + np.array([.005, -.02, 0]); a1 = a0 + (qb - qa) / np.linalg.norm(qb - qa) * .17
         sculpt(k, lambda p: su(cap(p, a0, a1, .006), cap(p, a1 - (qb - qa) / np.linalg.norm(qb - qa) * .08, a1, .018) * 1.0 + np.abs(p[..., 2] - a1[2]) * .0, .004), tuple(a0 - .06), tuple(a1 + .06), W, 4 if i % 2 else 6, res=.006, tris=90)
-    # the bow, unstrung, across the back
-    P = [(-.25, .56, .28), (-.17, .80, .31), (-.08, 1.03, .33), (0, 1.20, .335), (.08, 1.37, .33), (.18, 1.56, .31), (.30, 1.74, .27)]
-    def bow(p):
-        d = 1e9
-        for i in range(len(P) - 1): t = 1 - abs(i - 2.5) / 3.5; d = np.minimum(d, cap(p, P[i], P[i + 1], .012 + .010 * t, .012 + .010 * (1 - abs(i - 1.5) / 3.5)))
-        for e in (P[0], P[-1]): d = su(d, cap(p, e, (e[0] * 1.15, e[1] + (.05 if e[1] > 1 else -.05), e[2] - .02), .010), .01)
-        return d
-    sculpt(k, bow, (-.32, .48, .2), (.32, 1.92, .38), W, 3, res=.0075, tris=700)
-    sculpt(k, lambda p: cap(p, (-.10, .97, .345), (.06, 1.27, .345), .024), (-.16, .9, .29), (.12, 1.34, .4), W, 7, res=.008, tris=160)
+    # (the bow is its own part now: hero_bow, on the back or in the hand)
 def from_lantern(k): import parts; parts.lantern(k)
 def hero_head(k):
     # origin at the neck, y 0 = 1.44
@@ -72,4 +64,24 @@ def hero_shin(k):
     sculpt(k, lambda p: su(cap(p, (0, .02, 0), (0, -.17, .01), .062, .058), np.hypot(np.hypot(p[..., 0], p[..., 2]) - .054, p[..., 1] + .10) - .030, .02) + .004 * np.sin(np.arctan2(p[..., 0], p[..., 2]) * 14) * np.exp(-((p[..., 1] + .1) / .04) ** 2), (-.13, -.22, -.13), (.13, .12, .13), W, 4, res=.0115, tris=500)
     sculpt(k, lambda p: np.maximum(su(su(cap(p, (0, -.11, .01), (0, -.36, .015), .064, .057), ell(p, (0, -.375, -.055), (.056, .060, .115)), .05), ell(p, (0, -.38, .03), (.052, .05, .06)), .03), -.432 - p[..., 1]), (-.12, -.45, -.22), (.12, -.08, .14), W, 3, res=.011, tris=700); sculpt(k, lambda p: np.maximum(ell(p, (0, -.42, -.035), (.064, .045, .145)), np.maximum(p[..., 1] + .405, -.445 - p[..., 1])), (-.1, -.46, -.22), (.1, -.39, .15), W, 7, res=.011, tris=240)
     for y in (-.20, -.29): sculpt(k, lambda p: np.maximum(np.abs(np.hypot(p[..., 0], p[..., 2] - .012) - .064) - .006, np.abs(p[..., 1] - y) - .014), (-.1, y - .03, -.1), (.1, y + .03, .12), W, 7, res=.0095, tris=180)
-PEOPLE = [('hero_body', hero_body, 1), ('hero_head', hero_head, 2), ('hero_arm', hero_arm, 3), ('hero_fore', hero_fore, 4), ('hero_thigh', hero_thigh, 5), ('hero_shin', hero_shin, 6)]
+def hero_bow(k):
+    # a strung recurve: grip at the origin, limbs up and down y, bending back toward the archer (+z); string drawn by the game
+    up = [(0, .07, .0), (0, .22, .025), (0, .40, .070), (0, .56, .118), (0, .67, .140), (0, .735, .122)]
+    P = [(x, -y, z) for (x, y, z) in reversed(up)] + up
+    def limb(p):
+        d = 1e9
+        for i in range(len(P) - 1):
+            t = 1 - abs((i + .5) - (len(P) - 1) / 2) / ((len(P) - 1) / 2)
+            d = np.minimum(d, cap(p, P[i], P[i + 1], .009 + .012 * t, .009 + .012 * t))
+        return d
+    sculpt(k, limb, (-.06, -.8, -.06), (.06, .8, .2), W, 3, res=.0065, tris=900)
+    sculpt(k, lambda p: cap(p, (0, -.085, .004), (0, .085, .004), .021), (-.05, -.12, -.05), (.05, .12, .05), W, 9, res=.006, tris=200)
+    for sy in (-1, 1): sculpt(k, lambda p: cap(p, (0, sy * .70, .135), (0, sy * .745, .118), .011), (-.03, min(sy * .68, sy * .77), .09), (.03, max(sy * .68, sy * .77), .16), W, 14, res=.005, tris=80)
+def arrow(k):
+    # nock at the origin, flying toward -z
+    sculpt(k, lambda p: cap(p, (0, 0, -.01), (0, 0, -.70), .0055), (-.02, -.02, -.72), (.02, .02, .01), W, 3, res=.004, tris=160)
+    sculpt(k, lambda p: np.maximum(cap(p, (0, 0, -.69), (0, 0, -.79), .014, .001), -cap(p, (0, 0, -.69), (0, 0, -.79), .013, .0)) if False else cap(p, (0, 0, -.69), (0, 0, -.785), .0135, .0015), (-.03, -.03, -.80), (.03, .03, -.67), W, 8, res=.003, tris=140)
+    for a in (0, 2.094, 4.189):
+        c, s_ = np.cos(a), np.sin(a)
+        sculpt(k, lambda p: np.maximum(np.abs(p[..., 0] * -s_ + p[..., 1] * c) - .0018, np.maximum(cap(p, (c * .008, s_ * .008, -.03), (c * .008, s_ * .008, -.13), .004) - .012 * np.clip((-p[..., 2] - .03) / .1, 0, 1) - .006, -(p[..., 0] * c + p[..., 1] * s_))), (-.04, -.04, -.15), (.04, .04, -.01), W, 9, res=.0035, tris=120)
+PEOPLE = [('hero_body', hero_body, 1), ('hero_head', hero_head, 2), ('hero_arm', hero_arm, 3), ('hero_fore', hero_fore, 4), ('hero_thigh', hero_thigh, 5), ('hero_shin', hero_shin, 6), ('hero_bow', hero_bow, 7), ('arrow', arrow, 8)]

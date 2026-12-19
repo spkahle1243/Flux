@@ -145,7 +145,7 @@ function furnish(h, P, R) {
   if (P.tale === 'ransacked') for (const it of P.items) if ((it.n === 'chest' || it.n === 'table' || it.n === 'stool') && R(600 + it.x) < 0.6) { it.tip = true; }
 }
 // ---- building it ----------------------------------------------------------------------------------
-const SC = { plaster: 3.2, ashlar: 4.4, rubble: 4, timber: 2.2, paving: 2.6, snow: 5, bronze: 0.6 }, LAYER = { plaster: 0, ashlar: 1, rubble: 2, timber: 3, paving: 5, snow: 6, bronze: 8 };
+const SC = { plaster: 3.2, ashlar: 4.4, rubble: 4, timber: 2.2, paving: 2.6, snow: 5, bronze: 0.6, cloth: 1.2, wool: 1.4 }, LAYER = { plaster: 0, ashlar: 1, rubble: 2, timber: 3, paving: 5, snow: 6, bronze: 8, cloth: 9, wool: 14 };
 export class Mesher {
   constructor(lights) { this.P = []; this.N = []; this.U = []; this.L = []; this.A = []; this.I = []; this.lights = lights; }
   ao(x, y, z) { if (!this.lights) return 0.86; let a = 0.3; for (const [lx, ly, lz, w] of this.lights) { const d = Math.hypot(x - lx, (y - ly) * 1.3, z - lz); a += w * Math.exp(-d / 3.0) * 0.8; } return Math.max(0.24, Math.min(1, a)); }
