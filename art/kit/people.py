@@ -18,21 +18,20 @@ def sculpt(k, f, lo, hi, mat, slot=None, res=.012, tris=1500, shell=None, rnd=No
     me = bpy.data.meshes.new('m'); P = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1); me.from_pydata(P.tolist(), [], fa[:, ::-1].tolist()); ob = bpy.data.objects.new('o', me); bpy.context.scene.collection.objects.link(ob); s = ob.modifiers.new('s', 'SMOOTH'); s.factor = .5; s.iterations = 3; d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, tris / max(1, len(fa))); dg = bpy.context.evaluated_depsgraph_get(); bm = bmesh.new(); bm.from_object(ob, dg); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); r = (slot + .5) / 8 if slot is not None else rnd; k.flush(bm, mat, rnd=r, smooth=True); bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
 W = 'wool'
 def hero_body(k):
-    """lean, long-coated, travelling light: a bow and a quiver, a satchel, a wrap against the cold"""
-    ys = [.50, .70, .92, 1.02, 1.20, 1.36, 1.45]; coat = lambda p: lofted(p, ys, [.285, .245, .178, .168, .196, .164, .082], [.225, .198, .142, .136, .152, .126, .076], folds=.14, nf=9, ph=.6)
+    """lean, travelling light through hot country: a loose knee-length robe, a shawl over the shoulders, a wide sash, a bow and a quiver, a satchel"""
+    ys = [.50, .70, .92, 1.02, 1.20, 1.36, 1.45]; coat = lambda p: lofted(p, ys, [.300, .262, .196, .184, .204, .168, .084], [.238, .212, .156, .148, .158, .128, .078], folds=.16, nf=8, ph=.6)
     def f(p):
         d, a = coat(p); y = p[..., 1]; split = lambda x0: np.abs(p[..., 0] - x0) - .05 * np.clip((.86 - y) / .36, 0, 1); cut = np.minimum(np.maximum(split(.01), p[..., 2] + .04), np.maximum(split(0), -p[..., 2] - .04))
-        hem = y - (.53 + .045 * np.sin(a * 5 + 1) + .03 * np.sin(a * 13) + .022 * np.sin(a * 31 + 2) + .05 * np.clip(-np.cos(a), 0, 1)); return np.maximum(np.maximum(d, -cut), -hem)
+        hem = y - (.52 + .03 * np.sin(a * 5 + 1) + .015 * np.sin(a * 13) + .04 * np.clip(-np.cos(a), 0, 1)); return np.maximum(np.maximum(d, -cut), -hem)
     sculpt(k, f, (-.40, .40, -.36), (.40, 1.50, .36), W, 0, res=.0115, tris=3200); sculpt(k, lambda p: np.maximum(coat(p)[0] + .018, -(p[..., 1] - .55)), (-.36, .45, -.32), (.36, .95, .32), W, 7, res=.02, tris=380)
-    # a short hooded cape, cut ragged
-    def m(p): d, a = lofted(p, [1.02, 1.14, 1.28, 1.40, 1.50], [.300, .285, .262, .19, .10], [.228, .220, .200, .148, .092], cz=[.02, .02, .02, .01, .0], folds=.15, nf=8, ph=2.1); hem = 1.08 + .05 * np.sin(a * 3 + .5) + .03 * np.sin(a * 11 + 1) + .02 * np.sin(a * 23) + .10 * np.clip(np.cos(a), 0, 1) ** 2; return np.maximum(np.maximum(d, -(d + .026)), hem - p[..., 1])
-    sculpt(k, m, (-.38, .98, -.32), (.38, 1.54, .34), W, 1, res=.0115, tris=2000)
-    def s(p): x, y, z = p[..., 0], p[..., 1], p[..., 2]; a = np.arctan2(x, -z); return np.hypot(np.hypot(x, z * 1.08) - .104, (y - 1.47 - .02 * np.sin(a + 1)) * .85) - (.040 + .006 * np.sin(a * 9))
-    sculpt(k, s, (-.18, 1.40, -.18), (.18, 1.56, .18), W, 2, res=.0085, tris=900)
+    # a shawl over the shoulders, longer behind, open at the throat
+    def m(p): d, a = lofted(p, [1.12, 1.22, 1.32, 1.41, 1.47], [.262, .262, .248, .19, .10], [.204, .206, .196, .148, .092], cz=[.03, .02, .02, .01, .0], folds=.12, nf=7, ph=2.1); hem = 1.16 + .04 * np.sin(a * 3 + .5) + .02 * np.sin(a * 11 + 1) + .12 * np.clip(np.cos(a), 0, 1) ** 2 - .10 * np.clip(-np.cos(a), 0, 1) ** 4; return np.maximum(np.maximum(d, -(d + .022)), hem - p[..., 1])
+    sculpt(k, m, (-.36, 1.02, -.30), (.36, 1.52, .32), W, 1, res=.0115, tris=1600)
+    # a wide sash round the waist, knotted at the left hip, the tails hanging
+    sculpt(k, lambda p: np.maximum(np.abs(lofted(p, [.88, .96, 1.06], [.204, .196, .190], [.162, .154, .150])[0]) - .016, np.abs(p[..., 1] - .97) - .055), (-.25, .86, -.21), (.25, 1.08, .21), W, 2, res=.0095, tris=700)
+    sculpt(k, lambda p: su(ell(p, (-.19, .97, -.07), (.045, .05, .04)), su(rbox(p, (-.215, .80, -.08), (.035, .15, .012), .01), rbox(p, (-.17, .78, -.095), (.03, .17, .011), .01), .02), .02), (-.30, .58, -.16), (-.10, 1.04, .0), W, 2, res=.008, tris=500)
     # bandolier across the chest, belt, satchel
     sculpt(k, lambda p: np.maximum(np.abs(coat(p)[0] - .007) - .010, np.abs(p[..., 0] * .67 - (p[..., 1] - 1.15) * .74) - .026), (-.3, .85, -.26), (.3, 1.48, .26), W, 3, res=.0095, tris=700)
-    sculpt(k, lambda p: np.maximum(np.abs(lofted(p, [.85, .95, 1.1], [.180, .170, .176], [.146, .138, .140])[0]) - .011, np.abs(p[..., 1] - .965) - .026), (-.22, .9, -.18), (.22, 1.02, .18), W, 3, res=.0095, tris=480)
-    k.at(.03, .155, .965); k.block(0, 0, -.03, .06, .025, .06, 'bronze', bev=.007, jit=0); k.pop()
     sculpt(k, lambda p: su(rbox(p, (-.235, .80, .03), (.045, .11, .12), .03), rbox(p, (-.25, .885, .03), (.05, .03, .125), .02), .01), (-.32, .66, -.12), (-.16, .95, .18), W, 4, res=.0095, tris=420)
     for x, z in ((.16, -.11), (.20, .02)): sculpt(k, lambda p: rbox(p, (x, .895, z), (.038, .055, .03), .016), (x - .06, .82, z - .06), (x + .06, .97, z + .06), W, 3, res=.009, tris=160)
     # quiver, slung high on the right
@@ -44,14 +43,23 @@ def hero_body(k):
     # (the bow is its own part now: hero_bow, on the back or in the hand)
 def from_lantern(k): import parts; parts.lantern(k)
 def hero_head(k):
-    # origin at the neck, y 0 = 1.44
-    def h(p):
-        q = p.copy(); out = su(ell(q, (0, .205, .015), (.158, .185, .172)), cap(q, (0, .33, .02), (0, .25, .20), .085, .03), .07); out = su(out, ell(q, (0, .05, .03), (.165, .10, .16)), .05); brow = cap(q, (-.085, .285, -.135), (.085, .285, -.135), .028); out = su(out, brow, .05); hole = ell(q, (0, .165, -.165), (.112, .145, .165)); a = np.arctan2(q[..., 0], q[..., 1] - .18); return sd(out, hole, .02) + .004 * np.sin(q[..., 1] * 34 + q[..., 2] * 18)
-    sculpt(k, h, (-.20, -.06, -.22), (.20, .45, .28), W, 1, res=.0105, tris=1900); sculpt(k, lambda p: su(ell(p, (0, .17, -.02), (.108, .135, .122)), cap(p, (0, .145, -.135), (0, .165, -.148), .016), .02), (-.14, .0, -.18), (.14, .33, .14), W, 6, res=.0105, tris=500)
-    sculpt(k, lambda p: su(ell(p, (0, .085, -.030), (.122, .088, .128)), ell(p, (0, .10, -.10), (.070, .055, .062)), .04) + .0035 * np.sin(p[..., 1] * 95 + p[..., 0] * 20), (-.16, -.03, -.2), (.16, .20, .14), W, 2, res=.0095, tris=700)
-    for sx in (-1, 1): # goggles pushed into use: brass rims, dark glass
-        k.at(sx * .046, .128, .198, rx=-pi / 2 - .08, rz=0); k.lathe([(.038, 0), (.043, .006), (.043, .026), (.033, .030), (.032, .018)], 14, 'bronze'); k.lathe([(.031, .019), (.0, .025)], 14, 'glass', rnd=.3); k.pop()
-    sculpt(k, lambda p: np.maximum(np.abs(ell(p, (0, .19, -.012), (.121, .16, .128))) - .006, np.abs(p[..., 1] - .200) - .017), (-.15, .16, -.17), (.15, .24, .02), W, 3, res=.009, tris=300)
+    # origin at the neck, y 0 = 1.44. A head wrap against sun and sand: turns of cloth round the head, a veil over the nose and mouth
+    # that hangs to the chest, only the eyes showing; sand goggles pushed up on the wrap for when the storm comes
+    sculpt(k, lambda p: su(ell(p, (0, .17, -.02), (.108, .135, .122)), cap(p, (0, .145, -.135), (0, .165, -.148), .016), .02), (-.14, .0, -.18), (.14, .33, .14), W, 6, res=.0105, tris=500)
+    def wrap(p):
+        x, y, z = p[..., 0], p[..., 1], p[..., 2]; out = ell(p, (0, .285, .02), (.122, .085, .132))
+        for i, (yc, r, tilt) in enumerate(((.225, .128, .10), (.26, .132, -.06), (.295, .126, .14), (.325, .11, -.03))):
+            q = np.hypot(x, (z - .015) * .95); out = su(out, np.hypot(q - r, (y - yc - tilt * z)) - .034, .03)
+        out = su(out, ell(p, (0, .205, .07), (.118, .12, .1)), .05)  # the back of the wrap, down over the nape
+        return out + .004 * np.sin(np.arctan2(x, -z) * 13 + y * 60)
+    sculpt(k, wrap, (-.19, .10, -.19), (.19, .43, .22), W, 1, res=.0095, tris=1800)
+    def veil(p):
+        x, y, z = p[..., 0], p[..., 1], p[..., 2]; shell = np.abs(ell(p, (0, .10, -.015), (.128, .115, .138))) - .012; front = np.maximum(shell, y - .148 - .01 * np.cos(x * 20))
+        drape = cap(p, (0, .05, -.11), (0, -.12, -.13), .085, .06) + .006 * np.sin(x * 40); return su(np.maximum(front, -(z + .01) * 0 + -1), np.maximum(drape, y - .1), .04)
+    sculpt(k, veil, (-.18, -.17, -.22), (.18, .18, .16), W, 1, res=.0095, tris=1100)
+    for sx in (-1, 1):  # goggles up on the wrap
+        k.at(sx * .05, .148, .292, rx=-pi / 2 + .55, rz=0); k.lathe([(.036, 0), (.041, .006), (.041, .022), (.031, .026), (.030, .016)], 14, 'bronze'); k.lathe([(.029, .017), (.0, .022)], 14, 'glass', rnd=.3); k.pop()
+    sculpt(k, lambda p: np.maximum(np.abs(np.hypot(p[..., 0], (p[..., 2] - .015) * .95) - .137) - .005, np.abs(p[..., 1] - .29 - .14 * p[..., 2]) - .012), (-.17, .24, -.18), (.17, .34, .18), W, 7, res=.0085, tris=300)
 def hero_arm(k):
     # shoulder at 0, hangs down; bent by the game at the elbow
     sculpt(k, lambda p: su(su(ell(p, (0, -.02, 0), (.078, .085, .080)), cap(p, (0, -.04, 0), (0, -.31, .01), .066, .054), .05) + .006 * np.sin(p[..., 1] * 55 + p[..., 0] * 30), ell(p, (0, -.31, .012), (.056, .06, .06)), .03), (-.13, -.42, -.13), (.13, .11, .13), W, 0, res=.0115, tris=800)

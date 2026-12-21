@@ -5,18 +5,18 @@
 export const STYLES = {
   // w: the wall's material ('' clay plaster, '_a' sandstone, '_m' mud brick). U: upper bays [front, other sides], chosen bay by bay.
   // par: the parapet round the flat roof. canopy: how often a pavilion stands on the roof. wash: plaster colours (WASH in townscene).
-  carved:      { label: 'carved sandstone', w: '_a', ground: 'sand', U: [['u_spanel', 'u_swin', 'u_spanel'], ['u_swin', 'u_stwin']], par: ['r_sparband', 'r_spar'], wash: [0, 4], lining: 'ashlar', canopy: 0.55 },
-  rosestone:   { label: 'rose sandstone', w: '_a', ground: 'sand', U: [['u_swin', 'u_stwin', 'u_spanel'], ['u_swin']], par: ['r_sparstep'], wash: [2, 3], lining: 'ashlar', canopy: 0.35 },
-  clay:        { label: 'clay plaster', w: '', ground: 'sand', U: [['u_swin', 'u_stwin'], ['u_swin']], par: ['r_spar'], wash: [0, 1, 5], lining: 'plaster', canopy: 0.4 },
-  painted:     { label: 'painted plaster', w: '', ground: 'sand', U: [['u_swinb', 'u_spanel'], ['u_swinb', 'u_swin']], par: ['r_sparband'], wash: [0, 2, 4], lining: 'plaster', canopy: 0.5 },
-  screened:    { label: 'screened balconies', w: '', ground: 'sand', U: [['u_sbox', 'u_swin', 'u_sbox'], ['u_swin']], par: ['r_spar', 'r_sparstep'], wash: [1, 2, 6], lining: 'plaster', canopy: 0.45 },
-  ochre:       { label: 'ochre plaster', w: '', ground: 'sand', U: [['u_stwin', 'u_swinb'], ['u_swin']], par: ['r_sparstep'], wash: [1, 3], lining: 'plaster', canopy: 0.3 },
-  whitewashed: { label: 'limewashed', w: '', ground: 'sand', U: [['u_swin', 'u_stwin', 'u_sbox'], ['u_swin']], par: ['r_spar'], wash: [6, 4], lining: 'plaster', canopy: 0.5 },
-  mudbrick:    { label: 'mud brick, spired', w: '_m', ground: 'sand', U: [['u_swin', 'u_stwin'], ['u_swin']], par: ['r_sparspike'], wash: [5], lining: 'plaster', canopy: 0.15 },
-  beamed:      { label: 'mud brick', w: '_m', ground: 'sand', U: [['u_stwin', 'u_sbox', 'u_swin'], ['u_swin']], par: ['r_spar', 'r_sparstep'], wash: [5, 3], lining: 'plaster', canopy: 0.3 },
-  arcaded:     { label: 'arcaded', w: '', ground: 'arcade', U: [['u_swin', 'u_stwin', 'u_swinb'], ['u_swin']], par: ['r_sparband', 'r_spar'], wash: [0, 4, 6], lining: 'plaster', canopy: 0.6 },
-  shopfront:   { label: 'shop-fronted', w: '', ground: 'shop', U: [['u_swinb', 'u_sbox', 'u_swin'], ['u_swin']], par: ['r_spar'], wash: [0, 1, 2, 3], lining: 'plaster', canopy: 0.4 },
-  fortified:   { label: 'battlemented sandstone', w: '_a', ground: 'sand', U: [['u_spanel', 'u_swin'], ['u_swin', 'u_spanel']], par: ['r_sparstep'], wash: [2, 4], lining: 'ashlar', canopy: 0.7 },
+  carved:      { label: 'carved sandstone', w: '_a', ground: 'sand', U: [['u_spanel', 'u_swin', 'u_spanel', 'u_splain'], ['u_splain', 'u_swin', 'u_splain']], par: ['r_sparband', 'r_spar'], wash: [0, 4], lining: 'ashlar', canopy: 0.55 },
+  rosestone:   { label: 'rose sandstone', w: '_a', ground: 'sand', U: [['u_swin', 'u_splain', 'u_spanel', 'u_stwin'], ['u_splain', 'u_swin']], par: ['r_sparstep'], wash: [2, 3], lining: 'ashlar', canopy: 0.35 },
+  clay:        { label: 'clay plaster', w: '', ground: 'sand', U: [['u_swin', 'u_splain', 'u_stwin'], ['u_splain', 'u_splain', 'u_swin']], par: ['r_spar'], wash: [0, 1, 5], lining: 'plaster', canopy: 0.4 },
+  painted:     { label: 'painted plaster', w: '', ground: 'sand', U: [['u_swinb', 'u_spanel', 'u_splain'], ['u_splain', 'u_swinb']], par: ['r_sparband'], wash: [0, 2, 4], lining: 'plaster', canopy: 0.5 },
+  screened:    { label: 'screened balconies', w: '', ground: 'sand', U: [['u_sbox', 'u_splain', 'u_swin', 'u_sbox'], ['u_splain', 'u_swin']], par: ['r_spar', 'r_sparstep'], wash: [1, 2, 6], lining: 'plaster', canopy: 0.45 },
+  ochre:       { label: 'ochre plaster', w: '', ground: 'sand', U: [['u_stwin', 'u_splain', 'u_swinb'], ['u_splain', 'u_swin', 'u_splain']], par: ['r_sparstep'], wash: [1, 3], lining: 'plaster', canopy: 0.3 },
+  whitewashed: { label: 'limewashed', w: '', ground: 'sand', U: [['u_swin', 'u_splain', 'u_sbox'], ['u_splain', 'u_splain', 'u_swin']], par: ['r_spar'], wash: [6, 4], lining: 'plaster', canopy: 0.5 },
+  mudbrick:    { label: 'mud brick, spired', w: '_m', ground: 'sand', U: [['u_swin', 'u_splain', 'u_stwin'], ['u_splain', 'u_splain', 'u_swin']], par: ['r_sparspike'], wash: [5], lining: 'plaster', canopy: 0.15 },
+  beamed:      { label: 'mud brick', w: '_m', ground: 'sand', U: [['u_stwin', 'u_sbox', 'u_splain'], ['u_splain', 'u_swin']], par: ['r_spar', 'r_sparstep'], wash: [5, 3], lining: 'plaster', canopy: 0.3 },
+  arcaded:     { label: 'arcaded', w: '', ground: 'arcade', U: [['u_swin', 'u_stwin', 'u_swinb'], ['u_splain', 'u_swin']], par: ['r_sparband', 'r_spar'], wash: [0, 4, 6], lining: 'plaster', canopy: 0.6 },
+  shopfront:   { label: 'shop-fronted', w: '', ground: 'shop', U: [['u_swinb', 'u_sbox', 'u_splain'], ['u_splain', 'u_swin']], par: ['r_spar'], wash: [0, 1, 2, 3], lining: 'plaster', canopy: 0.4 },
+  fortified:   { label: 'battlemented sandstone', w: '_a', ground: 'sand', U: [['u_spanel', 'u_splain', 'u_swin'], ['u_splain', 'u_spanel', 'u_splain']], par: ['r_sparstep'], wash: [2, 4], lining: 'ashlar', canopy: 0.7 },
 };
 // family: how the inside is laid out (cottage, long, house, hall, warehouse, market, tower, chapel)
 // fn: the trade, which decides the furniture. w: weight in each quarter. main: wants a main street. enter: chance you can go in.

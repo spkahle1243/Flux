@@ -4,7 +4,8 @@ roofs, canvas pavilions against the sun. Module frame as everywhere: x across th
 towards the street), z up from the floor."""
 from build import *
 G, F = 4.2, 3.2
-WALL = {'': 'plaster', '_a': 'ashlar', '_m': 'slate'}  # slate is painted as mud brick now
+WALL = {'': 'plaster', '_a': 'ashlar', '_m': 'slate'}
+CORNER = (.5, 1.05, 1.6, 2.15, 2.7, 3.25, 3.8, 4.35)  # heights of the corner stones, before the game stretches the pier  # slate is painted as mud brick now
 
 
 def relief(k, x0, x1, z0, z1, y, band=0, frame=.09, mat='ashlar', sc=1.0, inset=.05):
@@ -53,6 +54,11 @@ def pilaster(k, m, h, x=-2.0):
     k.block(x, -.10, 0, .44, .26, h, m, bev=.03, jit=.01, taper=.96)
 
 
+def course(k, m):
+    """the string course at the foot of an upper floor: a thin moulding that runs round the house, and a handhold"""
+    base = 'ashlar' if m == 'plaster' else m; k.block(0, -.07, -.06, 4.02, .2, .1, base, bev=.025, jit=.004); k.block(0, -.04, .04, 4.0, .14, .06, base, bev=.015, jit=.004)
+
+
 def footing(k, m):
     base = 'ashlar' if m == 'plaster' else m
     k.block(0, -.13, 0, 4.0, .34, .45, base, bev=.04, jit=.01); k.block(0, -.07, .45, 4.0, .22, .3, base, bev=.03, jit=.008)
@@ -78,7 +84,7 @@ def lattice(k, xa, xb, za, zb, y):
 # ---- ground floor bays ----------------------------------------------------------------------------
 def g_sdoor(k, w='', closed=False, top='beams'):
     """a round-arched doorway, deep in the wall, framed by a band of relief"""
-    m = WALL[w]; r = .98; zs = 2.1; d = .5; pilaster(k, m, G - .2); footing(k, m)
+    m = WALL[w]; r = .98; zs = 2.1; d = .5; footing(k, m)
     k.wall_arch(-2, 2, 0, G, 0, r, zs, 0, m); arch_reveal(k, m, r, zs, d)
     for sx in (-1, 1): strip(k, sx * (r + .14) - .17, sx * (r + .14) + .17, .75, zs + r + .3, -.02, band=2)
     strip(k, -r - .31, r + .31, zs + r + .3, zs + r + .64, -.02, band=2)
@@ -94,7 +100,7 @@ def g_sdoor(k, w='', closed=False, top='beams'):
 
 def g_swin(k, w='', rel=False, top='beams'):
     """a small deep window with a carved wooden screen; with rel, tall relief panels either side"""
-    m = WALL[w]; xa, xb, za, zb = -.45, .45, 1.25, 2.45; d = .42; pilaster(k, m, G - .2); footing(k, m)
+    m = WALL[w]; xa, xb, za, zb = -.45, .45, 1.25, 2.45; d = .42; footing(k, m)
     wall(k, m, -2, 2, 0, G, [(xa, xb, za, zb)] + ([(sx * 1.33 - .3, sx * 1.33 + .3, 1.0, 3.2) for sx in (-1, 1)] if rel else [])); reveal(k, m, xa, xb, za, zb, d); lattice(k, xa, xb, za, zb, d - .06)
     k.block(0, -.07, zb, 1.4, .3, .2, 'timber', bev=.03, jit=.01); k.block(0, -.1, za - .12, 1.2, .34, .12, 'ashlar' if m == 'plaster' else m, bev=.03); k.snowcap(-.55, .55, -.26, -.0, za, .04)
     if rel:
@@ -104,13 +110,13 @@ def g_swin(k, w='', rel=False, top='beams'):
 
 def g_spanel(k, w='', top='relief'):
     """a bay of wall carved with a tall panel of relief, nothing to see through"""
-    m = WALL[w]; pilaster(k, m, G - .2); footing(k, m); wall(k, m, -2, 2, 0, G, [(-1.3, 1.3, .95, 3.35)]); relief(k, -1.3, 1.3, .95, 3.35, .04, band=k.r.randrange(4), frame=.1)
+    m = WALL[w]; footing(k, m); wall(k, m, -2, 2, 0, G, [(-1.3, 1.3, .95, 3.35)]); relief(k, -1.3, 1.3, .95, 3.35, .04, band=k.r.randrange(4), frame=.1)
     topband(k, m, G, top)
 
 
 def g_swall(k, w='', top='beams'):
     """plain wall with a slit high up for air"""
-    m = WALL[w]; pilaster(k, m, G - .2); footing(k, m); x = k.r.uniform(-.8, .8); wall(k, m, -2, 2, 0, G, [(x - .12, x + .12, 2.6, 3.2)]); reveal(k, m, x - .12, x + .12, 2.6, 3.2, .3); k.panel(x - .12, x + .12, 2.6, 3.2, .28, 'glass', 9, glow=1)
+    m = WALL[w]; footing(k, m); x = k.r.uniform(-.8, .8); wall(k, m, -2, 2, 0, G, [(x - .12, x + .12, 2.6, 3.2)]); reveal(k, m, x - .12, x + .12, 2.6, 3.2, .3); k.panel(x - .12, x + .12, 2.6, 3.2, .28, 'glass', 9, glow=1)
     topband(k, m, G, top)
 
 
@@ -124,7 +130,7 @@ def g_sarch(k, w='', top='relief'):
 
 def g_sshop(k, w='', closed=False):
     """a stall front: a wide opening under a timber lintel, a counter board, a dyed awning on two poles"""
-    m = WALL[w]; xa, xb = -1.45, 1.45; zb = 2.6; pilaster(k, m, G - .2); footing(k, m); wall(k, m, -2, 2, 0, G, [(xa, xb, .0, zb)]); reveal(k, m, xa, xb, .0, zb, .45, bottom=False)
+    m = WALL[w]; xa, xb = -1.45, 1.45; zb = 2.6; footing(k, m); wall(k, m, -2, 2, 0, G, [(xa, xb, .0, zb)]); reveal(k, m, xa, xb, .0, zb, .45, bottom=False)
     k.block(0, -.06, zb, 3.3, .36, .26, 'timber', bev=.03, jit=.01)
     if closed: planks_ = 9; [k.block(xa + (xb - xa) * (i + .5) / planks_, .32, 0, (xb - xa) / planks_ - .012, .08, zb, 'timber', bev=.012, jit=.01, rnd=k.r.random()) for i in range(planks_)]
     else:
@@ -141,22 +147,22 @@ def u_swin(k, w='', band=False):
     m = WALL[w]; xa, xb, za, zb = -.4, .4, 1.0, 2.2; d = .4; wall(k, m, -2, 2, 0, F, [(xa, xb, za, zb)]); reveal(k, m, xa, xb, za, zb, d); lattice(k, xa, xb, za, zb, d - .06)
     k.block(0, -.06, zb, 1.2, .26, .18, 'timber', bev=.03, jit=.01); k.block(0, -.08, za - .1, 1.05, .28, .1, 'ashlar' if m == 'plaster' else m, bev=.03)
     if band: strip(k, -2, 2, F - .75, F - .25, -.03, band=k.r.choice((0, 2)))
-    k.block(-2, -.05, 0, .36, .18, F, m, bev=.03)
+    course(k, m)
 
 
 def u_spanel(k, w=''):
-    m = WALL[w]; wall(k, m, -2, 2, 0, F, [(-1.2, 1.2, .45, 2.75)]); relief(k, -1.2, 1.2, .45, 2.75, .04, band=k.r.randrange(4), frame=.09); k.block(-2, -.05, 0, .36, .18, F, m, bev=.03)
+    m = WALL[w]; wall(k, m, -2, 2, 0, F, [(-1.2, 1.2, .45, 2.75)]); relief(k, -1.2, 1.2, .45, 2.75, .04, band=k.r.randrange(4), frame=.09); course(k, m)
 
 
 def u_stwin(k, w=''):
     m = WALL[w]; H = [(-1.2, -.6, 1.0, 2.25), (.6, 1.2, 1.0, 2.25)]; wall(k, m, -2, 2, 0, F, H)
     for xa, xb, za, zb in H: reveal(k, m, xa, xb, za, zb, .38); lattice(k, xa, xb, za, zb, .32); k.block((xa + xb) / 2, -.06, zb, xb - xa + .3, .24, .16, 'timber', bev=.03); k.block((xa + xb) / 2, -.08, za - .1, xb - xa + .2, .26, .1, 'ashlar' if m == 'plaster' else m, bev=.03)
-    k.block(-2, -.05, 0, .36, .18, F, m, bev=.03)
+    course(k, m)
 
 
 def u_sbox(k, w=''):
     """a carved wooden screen-box hung out over the street, so the house can watch without being seen"""
-    m = WALL[w]; xa, xb, za, zb = -.7, .7, .3, 2.5; wall(k, m, -2, 2, 0, F, [(xa, xb, za, zb)]); reveal(k, m, xa, xb, za, zb, .35); k.block(-2, -.05, 0, .36, .18, F, m, bev=.03)
+    m = WALL[w]; xa, xb, za, zb = -.7, .7, .3, 2.5; wall(k, m, -2, 2, 0, F, [(xa, xb, za, zb)]); reveal(k, m, xa, xb, za, zb, .35); course(k, m)
     o = .62; X0, X1 = -.86, .86
     for x in (-.6, 0, .6): k.at(x, 0, .3, rz=pi / 2); k.prism([(0, 0), (0, -.4), (-.2, -.36), (-o * .8, -.12), (-o, 0)], -.07, .07, 'timber', bev=.02); k.pop()
     k.block(0, -o / 2, .22, X1 - X0 + .1, o + .05, .12, 'timber', bev=.02)
@@ -167,10 +173,40 @@ def u_sbox(k, w=''):
     k.block(0, -o / 2, 2.38, X1 - X0 + .3, o + .25, .1, 'timber', bev=.02); k.block(0, -o / 2 + .02, 2.48, X1 - X0 + .1, o + .1, .12, 'timber', bev=.02)
 
 
+def u_splain(k, w=''):
+    """an upper bay of plain wall: most of a desert house is wall, not window. Now and then a little square vent"""
+    m = WALL[w]; vent = k.r.random() < .45; x = k.r.uniform(-1, 1); wall(k, m, -2, 2, 0, F, [(x - .14, x + .14, 2.0, 2.3)] if vent else [])
+    if vent: reveal(k, m, x - .14, x + .14, 2.0, 2.3, .3); k.panel(x - .14, x + .14, 2.0, 2.3, .28, 'glass', 9, glow=1)
+    course(k, m)
+
+
+def g_sportal(k, w=''):
+    """the great door of a hall: a tall round-arched recess two storeys high, the door at its foot, a carved panel and a screened
+    window above the door, the whole framed in bands of relief. Takes the ground bay and the bay above it."""
+    m = WALL[w]; H = G + F; r = 1.25; zs = H - 1.9; d = .28; footing(k, m)
+    k.wall_arch(-2, 2, 0, H, 0, r, zs, 0, m); arch_reveal(k, m, r, zs, d)
+    wall(k, m, -r, r, 0, zs, [(-.8, .8, 0, 2.6), (-1.0, 1.0, 3.0, 4.6), (-.45, .45, 4.9, 5.6)], y=d)
+    k.grid(lambda u, v: (math.cos(pi * u) * r * v, d, zs + math.sin(pi * u) * r * v), 12, 2, m, double=True)
+    reveal(k, m, -.8, .8, 0, 2.6, .22, y=d, bottom=False); reveal(k, m, -.45, .45, 4.9, 5.6, .2, y=d); lattice(k, -.45, .45, 4.9, 5.6, d + .16)
+    relief(k, -1.0, 1.0, 3.0, 4.6, d, band=1, frame=.08)
+    for sx in (-1, 1): strip(k, sx * (r + .38) - .2, sx * (r + .38) + .2, .7, zs + r + .3, -.03, band=0)
+    strip(k, -r - .58, r + .58, zs + r + .3, zs + r + .75, -.03, band=0); k.arch(0, zs, r, .14, 0, .05, n=17, mat='ashlar', bev=.015, key=1.1)
+    k.block(0, -.08, H - .22, 4.02, .22, .22, 'ashlar' if m == 'plaster' else m, bev=.03, jit=.004)
+
+
+def scorner(k, w=''):
+    """the corner of a house: a thickened, slightly battered pier that runs the full height (the game stretches it)"""
+    m = WALL[w]; k.block(0, 0, -.6, .62, .62, G + .6, m, bev=.06, jit=.01, taper=.94)
+    # stones left proud up the corner, every so often: the way up any building, if you can find the corner
+    for j, z in enumerate(CORNER):  # quoins, long and short by turns, standing a hand's depth proud
+        q = .31 * (1 - .06 * (z + .6) / (G + .6)); L1, L2 = (.62, .4) if j % 2 else (.4, .62)
+        for sx, sy, L in ((1, 0, L1), (-1, 0, L1), (0, 1, L2), (0, -1, L2)): k.block(sx * (q + .02) + (0 if sx else 0), sy * (q + .02), z - .2, .08 if sx else L + .12, .08 if sy else L + .12, .2, 'ashlar', bev=.02, jit=.006)
+
+
 # ---- roofs ----------------------------------------------------------------------------------------------
 def r_spar(k, w='', kind='plain'):
     """the parapet round a flat roof. plain: a coping; step: stepped merlons; spike: tapering pinnacles, Sahel style; band: a carved band on the outside"""
-    m = WALL[w]; k.block(0, -.04, -.32, 4.06, .46, .32, 'ashlar' if m == 'plaster' else m, bev=.03, jit=.006); k.block(0, .14, -.02, 4.0, .4, .92, m, bev=.03, jit=.01)
+    m = WALL[w]; base = 'ashlar' if m == 'plaster' else m; k.block(0, -.02, -.52, 4.04, .34, .2, base, bev=.03, jit=.006); k.block(0, -.08, -.32, 4.06, .5, .32, base, bev=.03, jit=.006); k.block(0, .14, -.02, 4.0, .4, .92, m, bev=.03, jit=.01)
     if kind == 'band': strip(k, -2, 2, .08, .74, -.065, band=k.r.choice((0, 2)))
     if kind == 'step':
         for i in range(4):

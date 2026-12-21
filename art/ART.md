@@ -72,3 +72,21 @@ Each 4 m bay comes in three wall materials: clay plaster (no suffix), sandstone 
 - **Living things:** `acacia0`–`2`, `palm0`–`1`, and `bush0`–`1` (scrub along the river).
 
 Styles are listed in `src/scenes/arch.js`. Upper bays are picked one by one by `h.ub(side, bay, floor)`, and the floor plan uses the same pick, so every opening outside has a hole behind it inside.
+
+## Building in the desert, second pass (December)
+A geometric review against the reference painting:
+
+- **One wall, not a grid of bays.** The pilaster at the end of every 4 m bay is gone. Walls run on, corners get a full-height battered pier with quoins, and a string course runs round each floor.
+- **More wall than window.** Upper floors are mostly plain (`u_splain`). Windows, carved panels and screened boxes are the events on a quiet face.
+- **Great doors.** Halls, merchants' houses and inns get `g_sportal` on the front: a round-arched recess two storeys high, with the door at its foot, a carved panel and a screened window above, framed in relief bands.
+- **Terraces.** A house you can't enter may step its top floor back from the street, leaving a terrace with a pavilion on it. Its roof and collision step with it.
+- **Round houses.** Drums of plaster with a pavilion on top (`rtower0`/`1`) stand along the streets, about 20 in a town.
+- **Sitting on the ground.** Sand against a wall is now a strip of mesh laid on the terrain itself, deepest at the wall, feathered out to nothing, and kept clear of doorways. The ground is dug down to the floor under every building, so a hillside never comes through a wall. Ruins fill with sand from the floor up, rubble sits on the terrain, and scrub on a slope is sunk so no edge floats.
+- **The hero dresses for the heat.** The dark long coat and hood are gone. The hero now wears:
+  - a cream knee-length robe
+  - an indigo shawl
+  - an indigo head wrap with a veil over nose and mouth, so only the eyes show
+  - sand goggles pushed up on the wrap
+  - a red sash knotted at the hip
+
+  Everyone else wears desert colours too, set in the dye rows in `engine/surfaces.js`.

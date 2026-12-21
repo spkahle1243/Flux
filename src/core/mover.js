@@ -10,9 +10,12 @@ export const MOVE = {
   slideBoost: 7.8, slideFriction: 5.5, slideMin: 2.7, slideMax: 1.0,
   rollTime: 0.55, rollSpeed: 7.2, rollCool: 0.35,
   reach: 1.95, mantleMin: 0.55,
-  climbUp: 2.3, climbFast: 3.1, climbDown: 2.1, climbSide: 1.7, ladder: 3.4, leap: 1.5, wallRun: 1.6, // AC-style: quick, but every move a real reach
+  climbUp: 2.3, climbFast: 3.1, climbDown: 2.1, climbSide: 1.7, ladder: 3.4, leap: 1.5, wallRun: 1.6,
+  hang: 1.85, // from the hands on a hold down to the feet
+  armReach: 1.75, leapReach: 2.7, sideGap: 0.85, sideLeap: 2.2, shimmy: 1.15, grabStand: 2.25, grabJump: 2.95, // how far a hand can go to the next hold
 };
 import { SIDES } from '../scenes/interior.js';
+import { holdsOf, clampU } from './holds.js';
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const toward = (v, t, d) => (v < t ? Math.min(t, v + d) : Math.max(t, v - d));
 export class Mover {
@@ -38,7 +41,7 @@ export class Mover {
     // ---- on a wall ----
     if (b.state === 'climb') { this.climb(dt, i, dx, dz, want); this.track(dt, ox, oz, of); return b; }
     // parkour down: crouch (or dodge) at the edge of a roof hangs you off the eaves
-    if ((i.crouch || i.dodge) && !b.air && b.state === 'move') { const o = w.roofUnder(b.x, b.z, b.y); if (o) { const fx = want > 0.1 ? dx : -Math.sin(b.face), fz = want > 0.1 ? dz : -Math.cos(b.face), [lx, lz] = w.local(o, b.x, b.z); let best = null; for (let s = 0; s < 4; s++) { const [nx, nz, , , tx, tz] = SIDES[s], P = w.wallPlane(o, s, o.top - 2.0), e = lx * nx + lz * nz - P.half, u = lx * tx + lz * tz, wn = [nx * o.c + nz * o.s, -nx * o.s + nz * o.c]; if (e > -1.6 && Math.abs(u) < P.len - 0.3 && fx * wn[0] + fz * wn[1] > 0.2 && (!best || e > best.e)) best = { s, u, e }; } if (best && o.climb) { this.grab(o, best.s, best.u, o.top - 1.95); b.cl.hang = 0.3; b.ev.push('hang'); i = { ...i, crouch: false, dodge: false }; this.track(dt, ox, oz, of); return b; } } }
+    if ((i.crouch || i.dodge) && !b.air && b.state === 'move') { const o = w.roofUnder(b.x, b.z, b.y); if (o) { const fx = want > 0.1 ? dx : -Math.sin(b.face), fz = want > 0.1 ? dz : -Math.cos(b.face), [lx, lz] = w.local(o, b.x, b.z); let best = null; for (let s = 0; s < 4; s++) { const [nx, nz, , , tx, tz] = SIDES[s], P = w.wallPlane(o, s, o.top - 2.0), e = lx * nx + lz * nz - P.half, u = lx * tx + lz * tz, wn = [nx * o.c + nz * o.s, -nx * o.s + nz * o.c]; if (e > -1.6 && Math.abs(u) < P.len - 0.3 && fx * wn[0] + fz * wn[1] > 0.2 && (!best || e > best.e)) best = { s, u, e }; } if (best && o.climb) { const H = holdsOf(o)[best.s].filter((h) => h.k === 'crown' && h.u0 - 0.3 < best.u && h.u1 + 0.3 > best.u && Math.abs(h.y - o.top) < 3.3).sort((a, q) => q.y - a.y)[0]; if (H) { this.grab(o, best.s, clampU(H, best.u), H); b.ev.push('hang'); this.track(dt, ox, oz, of); return b; } } } }
     // ---- the special moves take over the body for a moment ----
     if (b.state === 'mantle') { const m = b.m, k = Math.min(1, b.t / m.T), up = Math.min(1, k / 0.62), fw = Math.max(0, (k - 0.35) / 0.65), e = (q) => q * q * (3 - 2 * q); b.x = m.x0 + (m.x1 - m.x0) * e(fw); b.z = m.z0 + (m.z1 - m.z0) * e(fw); b.y = m.y0 + (m.y1 - m.y0) * e(up); b.vx = b.vz = b.vy = 0; b.air = 0; b.ry = b.y;
       if (k >= 1) { b.state = 'move'; b.t = 0; b.vx = m.dx * 1.6; b.vz = m.dz * 1.6; b.land = 0.25; } this.track(dt, ox, oz, of); return b; }
@@ -69,7 +72,10 @@ export class Mover {
     if (!b.air) { if (b.y - gy > 0.32 && b.state !== 'roll') { b.air = 1; b.coy = M.coyote; b.vy = 0; } else { b.y = gy; b.coy = M.coyote; } }
     const canJump = (!b.air || b.coy > 0) && b.state !== 'roll';
     const into = want > 0.1 ? dx * fwd[0] + dz * fwd[1] : 1, Wl = b.state === 'move' || b.state === 'slide' ? w.wall(b.x, b.y, b.z, 0.85) : null, wallIn = Wl && Wl.o.top - b.y > MOVE.reach && (() => { const [nx, nz] = SIDES[Wl.s], wn = [nx * Wl.o.c + nz * Wl.o.s, -nx * Wl.o.s + nz * Wl.o.c]; return -(fwd[0] * wn[0] + fwd[1] * wn[1]) > 0.5 && into > 0.3; })();
-    if (wallIn && ((b.buf > 0 && !this.ledge(fwd[0], fwd[1])) || (i.run && this.speed > 4 && Wl.dist < 0.6) || (b.air && b.vy < 4 && want > 0.2 && Wl.dist < 0.6))) { const run = !b.air; this.grab(Wl.o, Wl.s, Wl.u, b.y); if (run) { b.cl.leap = 0.34; b.cl.lv = MOVE.wallRun / 0.34 * 1.5; b.ev.push('wallrun'); } b.buf = 0; this.track(dt, ox, oz, of); return b; }
+    // onto a wall: only on purpose. A jump at a wall reaches for a hold; in the air, a hand that passes a hold takes it. Running
+    // into a wall (or through a doorway) never starts a climb.
+    if (wallIn && b.buf > 0 && !this.ledge(fwd[0], fwd[1])) { const H = this.holdNear(Wl, b.y + 1.0, b.y + M.grabJump); if (H) { this.grab(Wl.o, Wl.s, clampU(H, Wl.u), H, H.y - b.y > M.grabStand); b.buf = 0; this.track(dt, ox, oz, of); return b; } }
+    if (wallIn && b.air && b.vy < 3 && want > 0.2 && Wl.dist < 0.55) { const hy = b.y + 2.05, H = this.holdNear(Wl, hy - 0.35, hy + 0.3); if (H) { this.grab(Wl.o, Wl.s, clampU(H, Wl.u), H); this.track(dt, ox, oz, of); return b; } }
     if (b.buf > 0 && (b.state === 'move' || b.state === 'slide')) { const L = (!b.air && want > 0.1) || b.air ? this.ledge(fwd[0], fwd[1]) : null;
       if (L) this.mantle(L, fwd); else if (canJump) { b.vy = M.jumpV + (b.state === 'slide' ? 0.6 : 0); b.air = 1; b.coy = 0; b.buf = 0; b.hold = true; if (b.state === 'slide') b.state = 'move'; b.ev.push('jump'); b.y += 0.02; } }
     if (b.air && b.state !== 'mantle') {
@@ -86,38 +92,63 @@ export class Mover {
     if (b.air || b.state === 'mantle') b.ry = b.y; else b.ry += (b.y - b.ry) * Math.min(1, dt * 16); if (Math.abs(b.y - b.ry) > 0.6) b.ry = b.y - Math.sign(b.y - b.ry) * 0.6;
     return b;
   }
-  grab(o, s, u, y) { const b = this.b; b.state = 'climb'; b.t = 0; b.air = 0; b.vx = b.vz = b.vy = 0; b.cl = { o, s, u, y, vu: 0, vy: 0, leap: 0, lv: 0, lu: 0, hang: 0, dist: 0 }; b.wantC = false; this.place(); b.ev.push('grab'); }
-  place(snap = false) { const b = this.b, c = b.cl, o = c.o, [nx, nz, , , tx, tz] = SIDES[c.s], P = this.w.wallPlane(o, c.s, c.y), lx = nx * (P.half + 0.4) + tx * c.u, lz = nz * (P.half + 0.4) + tz * c.u, [x, z] = this.w.world(o, lx, lz), k = snap ? 1 : 0.35; b.x += (x - b.x) * (b.t < 0.02 ? 1 : k); b.z += (z - b.z) * (b.t < 0.02 ? 1 : k); b.y = c.y; b.ry = c.y; const wn = [nx * o.c + nz * o.s, -nx * o.s + nz * o.c]; b.face = Math.atan2(wn[0], wn[1]); c.wn = wn; c.P = P; }
+  // the hold on a wall nearest the hand, between two heights, within reach to either side
+  holdNear(Wl, y0, y1, du = 0.8) { let best = null; for (const h of holdsOf(Wl.o)[Wl.s]) { if (h.y < y0 || h.y > y1 || h.k === 'top' && h.y - this.b.y > MOVE.grabStand) continue; const d = Math.max(0, h.u0 - Wl.u, Wl.u - h.u1); if (d > du) continue; const sc = d * 1.5 + Math.abs(h.y - (y0 + y1) / 2) * 0.3 - h.y * 0.05; if (!best || sc < best.sc) best = { h, sc }; } return best && best.h; }
+  // hands on a hold: from standing (a reach) or from below (a jump up to it)
+  grab(o, s, u, h, leap = false) { const b = this.b; b.state = 'climb'; b.t = 0; b.air = 0; b.vx = b.vz = b.vy = 0; const y0 = b.y + MOVE.hang; b.cl = { o, s, u, y: h.y, h, mv: null, ph: 0, side: 0, strain: 0, dist: 0 }; b.wantC = false;
+    const [nx, nz, , , tx, tz] = SIDES[s], P = this.w.wallPlane(o, s, h.y - 1.2), [lx, lz] = this.w.local(o, b.x, b.z), u0 = lx * tx + lz * tz; this.startMove({ u: u0, y: y0, s }, { u, y: h.y, s, h }, leap ? 'leap' : 'grab', leap ? 0.42 : 0.34); void P; void nx; void nz; this.place(true); b.ev.push(leap ? 'leap' : 'grab'); }
+  startMove(from, to, kind, T) { const c = this.b.cl; c.mv = { from, to, kind, T, t: 0, lead: kind === 'side' || kind === 'corner' ? (to.u > from.u ? 1 : -1) * (to.s === from.s ? 1 : 1) : c.ph % 2 < 1 ? -1 : 1 }; c.ph += 1; }
+  // where the body hangs for a hand height on a side; the body sits out from the wall by its reach
+  place(snap = false) { const b = this.b, c = b.cl, o = c.o, [nx, nz, , , tx, tz] = SIDES[c.s], P = this.w.wallPlane(o, c.s, c.y - 1.2), out = (c.hangFree ? 0.26 : 0.34) + (c.h && c.h.out || 0) * (c.mv ? 0.5 : 1), lx = nx * (P.half + out) + tx * c.u, lz = nz * (P.half + out) + tz * c.u, [x, z] = this.w.world(o, lx, lz), k = snap ? 1 : 0.5; b.x += (x - b.x) * k; b.z += (z - b.z) * k; const g = this.w.ground(b.x, b.z, c.y - 0.5); b.y = Math.max(c.y - MOVE.hang, g); c.low = b.y - (c.y - MOVE.hang); b.ry = b.y; const wn = [nx * o.c + nz * o.s, -nx * o.s + nz * o.c]; b.face = Math.atan2(wn[0], wn[1]); c.wn = wn; c.P = P; }
   climb(dt, i, dx, dz, want) {
-    const b = this.b, c = b.cl, o = c.o, w = this.w, M = MOVE, [nx, nz, , , tx, tz] = SIDES[c.s], wn = [nx * o.c + nz * o.s, -nx * o.s + nz * o.c], wt = [tx * o.c + tz * o.s, -tx * o.s + tz * o.c];
-    // the stick on a wall: into the wall (or up the screen) climbs, along it shimmies, away from it lets you push off
-    const inA = want > 0.1 ? -(dx * wn[0] + dz * wn[1]) * want : 0, sdA = want > 0.1 ? (dx * wt[0] + dz * wt[1]) * want : 0, onLadder = (o.ladders || []).some((q) => q.s === c.s && Math.abs(q.u - c.u) < 0.7);
-    const up = inA > 0.25 ? inA : inA < -0.25 ? inA : 0, side = Math.abs(sdA) > 0.3 ? sdA : 0;
-    if (c.hang > 0) c.hang -= dt;
+    const b = this.b, c = b.cl, o = c.o, w = this.w, M = MOVE, wn = c.wn || [0, 1], [, , , , tx, tz] = SIDES[c.s], wt = [tx * o.c + tz * o.s, -tx * o.s + tz * o.c];
+    const inA = want > 0.1 ? -(dx * wn[0] + dz * wn[1]) * want : 0, sdA = want > 0.1 ? (dx * wt[0] + dz * wt[1]) * want : 0, up = inA > 0.3 ? 1 : inA < -0.3 ? -1 : 0, side = Math.abs(sdA) > 0.3 ? Math.sign(sdA) : 0, H = holdsOf(o);
+    c.strain = Math.max(0, c.strain - dt * 2.5);
+    // a move under way: the lead hand goes first, the body follows, the other hand catches up
+    if (c.mv) { const m = c.mv; m.t += dt * (i.run ? 1.25 : 1); const k = Math.min(1, m.t / m.T), e = (q) => q * q * (3 - 2 * q), kb = e(Math.max(0, Math.min(1, (k - 0.12) / 0.78)));
+      if (m.to.s !== m.from.s && k > 0.5 && c.s !== m.to.s) { c.s = m.to.s; c.u = m.to.u - (m.to.u - m.from.uAlt) * (1 - kb); } // round the corner
+      if (c.s === m.from.s && m.to.s !== m.from.s) c.u = m.from.u + (m.from.uEnd - m.from.u) * kb; else if (m.to.s !== m.from.s) c.u = m.from.uAlt + (m.to.u - m.from.uAlt) * kb; else c.u = m.from.u + (m.to.u - m.from.u) * kb;
+      c.y = m.from.y + (m.to.y - m.from.y) * kb + (m.kind === 'leap' ? Math.sin(Math.PI * k) * 0.25 : 0); c.dist += dt;
+      if (k >= 1) { c.mv = null; c.h = m.to.h; c.s = m.to.s; c.u = m.to.u; c.y = m.to.y; if (m.kind === 'top') { this.overTop(); return; } b.ev.push('hold'); }
+      this.feet(); this.place(); b.vx = b.vz = 0; return; }
     // let go
-    if (i.crouch || i.dodge) { b.state = 'move'; b.air = 1; b.vy = 0; b.vx = wn[0] * 1.2; b.vz = wn[1] * 1.2; b.cl = null; b.ev.push('letgo'); return; }
-    // jump: leap up (or along), or kick off the wall if you're pulling away from it
-    if (i.jump && c.leap <= 0) { if (inA < -0.4) { b.state = 'move'; b.air = 1; b.vy = 5.2; b.vx = wn[0] * 4.2 + wt[0] * side * 2; b.vz = wn[1] * 4.2 + wt[1] * side * 2; b.face = Math.atan2(-wn[0], -wn[1]); b.hold = true; b.cl = null; b.ev.push('eject'); return; }
-      c.leap = 0.3; c.lv = Math.abs(side) > 0.5 && up < 0.3 ? 0 : (M.leap / 0.3) * 1.5; c.lu = Math.abs(side) > 0.5 && up < 0.3 ? Math.sign(side) * (M.leap / 0.3) * 1.5 : 0; b.ev.push('leap'); }
-    // how fast: a steady hand-over-hand, quicker with Shift, quickest on a ladder
-    const vUp = onLadder ? M.ladder : i.run ? M.climbFast : M.climbUp, tv = up > 0 ? up * vUp : up * M.climbDown, tu = side * M.climbSide;
-    c.vy += (tv - c.vy) * Math.min(1, dt * 10); c.vu += (tu - c.vu) * Math.min(1, dt * 10);
-    let vy = c.vy, vu = c.vu; if (c.leap > 0) { const k = c.leap / 0.3; vy = c.lv * k + vy * (1 - k); vu = c.lu * k + vu * (1 - k); c.leap -= dt; }
-    const y0 = c.y, u0 = c.u; c.y += vy * dt; let nu = c.u + vu * dt;
-    // around the corner
-    const P = w.wallPlane(o, c.s, c.y); if (Math.abs(nu) > P.len - 0.25) { const dir = Math.sign(nu), s2 = dir > 0 ? (c.s + 1) % 4 : (c.s + 3) % 4, P2 = w.wallPlane(o, s2, c.y), u2 = -dir * (P2.len - 0.35), [nx2, nz2, , , tx2, tz2] = SIDES[s2], [qx, qz] = w.world(o, nx2 * (P2.half + 0.4) + tx2 * u2, nz2 * (P2.half + 0.4) + tz2 * u2);
-      if (Math.abs(vu) > 0.4 && !w.solid(qx, c.y + 1.0, qz) && !w.solid(qx, c.y + 0.3, qz)) { c.s = s2; nu = u2; b.ev.push('corner'); } else nu = dir * (P.len - 0.25); }
-    // something in the way along the wall (the house next door)?
-    { const [, , , , tx1, tz1] = SIDES[c.s], P1 = w.wallPlane(o, c.s, c.y), [nx1, nz1] = SIDES[c.s], [qx, qz] = w.world(o, nx1 * (P1.half + 0.4) + tx1 * (nu + Math.sign(vu) * 0.35), nz1 * (P1.half + 0.4) + tz1 * (nu + Math.sign(vu) * 0.35)); if (Math.abs(vu) > 0.01 && (w.solid(qx, c.y + 1.0, qz) || w.solid(qx, c.y + 1.7, qz))) nu = c.u; }
-    c.u = nu; c.dist += Math.hypot(c.y - y0, c.u - u0);
-    // over the top: hands reach the eaves, pull up onto the roof
-    if (c.y + 1.85 >= o.top + 0.1 && (vy > 0.2 || c.leap > 0)) { const P2 = w.wallPlane(o, c.s, o.top - 0.5), [nx2, nz2, , , tx2, tz2] = SIDES[c.s], lx = nx2 * (P2.half - 0.7) + tx2 * c.u, lz = nz2 * (P2.half - 0.7) + tz2 * c.u, ry = o.roof ? w.roofAt(o, lx, lz) : null;
-      if (ry !== null) { const [x, z] = w.world(o, lx, lz); b.cl = null; b.y = c.y; this.mantle({ x, z, y: ry, up: ry - c.y }, [-wn[0], -wn[1]]); b.m.T = 0.55; return; } c.y = Math.min(c.y, o.top - 1.85); }
-    // down to the ground: stand
-    const g = w.ground(b.x + wn[0] * 0.05, b.z + wn[1] * 0.05, c.y + 0.3); if (c.y <= g + 0.02 && vy <= 0) { c.y = g; this.place(true); b.state = 'move'; b.cl = null; b.y = b.ry = g; b.face = Math.atan2(wn[0], wn[1]); b.ev.push('down'); return; }
-    c.y = Math.min(c.y, o.top - 1.75);
-    this.place(); b.vx = 0; b.vz = 0;
+    if (i.crouch || i.dodge) { const g = w.ground(b.x + wn[0] * 0.3, b.z + wn[1] * 0.3, b.y + 0.3); b.state = 'move'; b.air = b.y - g > 0.3 ? 1 : 0; b.vy = 0; b.vx = wn[0] * 1.0; b.vz = wn[1] * 1.0; b.cl = null; b.ev.push('letgo'); return; }
+    // kick off backwards
+    if (i.jump && inA < -0.4) { b.state = 'move'; b.air = 1; b.vy = 5.2; b.vx = wn[0] * 4.2 + wt[0] * sdA * 2; b.vz = wn[1] * 4.2 + wt[1] * sdA * 2; b.face = Math.atan2(-wn[0], -wn[1]); b.hold = true; b.cl = null; b.ev.push('eject'); return; }
+    const here = H[c.s], reachUp = i.jump ? M.leapReach : M.armReach, cand = (dy0, dy1, du) => here.filter((h) => h !== c.h && h.y - c.y >= dy0 && h.y - c.y <= dy1 && Math.max(0, h.u0 - c.u, c.u - h.u1) <= du);
+    // up: over the top if this is the top of the parapet, else the best hold above in reach, leaning toward the stick's side
+    if (up > 0) {
+      if (c.h.k === 'top') { this.startMove({ u: c.u, y: c.y, s: c.s }, { u: c.u, y: c.y + 0.9, s: c.s, h: c.h }, 'top', 0.34); return; }
+      const L = cand(0.3, reachUp, i.jump ? 1.1 : 0.65).sort((a, q) => (a.y - c.y + 0.7 * Math.max(0, a.u0 - c.u, c.u - a.u1) - (side ? 0.3 * side * Math.sign(clampU(a, c.u + side) - c.u) : 0)) - (q.y - c.y + 0.7 * Math.max(0, q.u0 - c.u, c.u - q.u1) - (side ? 0.3 * side * Math.sign(clampU(q, c.u + side) - c.u) : 0)))[0];
+      if (L) { const u = clampU(L, c.u + side * 0.4), d = Math.hypot(L.y - c.y, u - c.u), big = L.y - c.y > M.armReach; this.startMove({ u: c.u, y: c.y, s: c.s }, { u, y: L.y, s: c.s, h: L }, big ? 'leap' : 'up', (big ? 0.48 : 0.3 + 0.14 * d)); if (big) b.ev.push('leap'); return; }
+      c.strain = 1; // nothing in reach: the hand goes up and finds only wall
+    }
+    if (up < 0) {
+      const L = cand(-1.85, -0.3, 0.65).sort((a, q) => (c.y - a.y) - (c.y - q.y))[0];
+      if (L) { const u = clampU(L, c.u); this.startMove({ u: c.u, y: c.y, s: c.s }, { u, y: L.y, s: c.s, h: L }, 'down', 0.28 + 0.12 * (c.y - L.y)); return; }
+      const g = w.ground(b.x + wn[0] * 0.2, b.z + wn[1] * 0.2, b.y + 0.3); if (b.y - g < 1.3) { b.state = 'move'; b.cl = null; b.y = b.ry = g; b.ev.push('down'); return; }
+    }
+    // along: slide the hands along the hold; at its end, reach (or leap) to the next one, or round the corner
+    if (side && !up) {
+      const lo = c.h.u0 + 0.2, hi = c.h.u1 - 0.2, nu = c.u + side * M.shimmy * (i.run ? 1.3 : 1) * dt;
+      if (nu >= lo && nu <= hi) { c.ph += Math.abs(nu - c.u) / 0.32; c.u = nu; c.side = side; c.dist += Math.abs(M.shimmy * dt); this.feet(); this.place(); return; }
+      c.u = Math.max(lo, Math.min(hi, c.u)); const gap = i.jump ? M.sideLeap : M.sideGap;
+      const N = here.filter((h) => h !== c.h && Math.abs(h.y - c.y) <= (i.jump ? 1.2 : 0.75) && (side > 0 ? h.u0 > c.h.u1 - 0.05 && h.u0 - c.h.u1 <= gap : h.u1 < c.h.u0 + 0.05 && c.h.u0 - h.u1 <= gap)).sort((a, q) => Math.abs(a.y - c.y) + (side > 0 ? a.u0 : -a.u1) - Math.abs(q.y - c.y) - (side > 0 ? q.u0 : -q.u1))[0];
+      if (N) { const u = side > 0 ? N.u0 + 0.2 : N.u1 - 0.2, leap = Math.abs(u - c.u) > 1.0; this.startMove({ u: c.u, y: c.y, s: c.s }, { u, y: N.y, s: c.s, h: N }, leap ? 'leap' : 'side', leap ? 0.5 : 0.36); if (leap) b.ev.push('leap'); return; }
+      const L2 = c.h.L / 2, atEnd = side > 0 ? c.h.u1 >= L2 - 0.05 && c.u >= hi - 0.01 : c.h.u0 <= -L2 + 0.05 && c.u <= lo + 0.01;
+      if (atEnd) { const s2 = side > 0 ? (c.s + 1) % 4 : (c.s + 3) % 4, H2 = H[s2].filter((h) => Math.abs(h.y - c.y) < 0.12 && (side > 0 ? h.u0 <= -h.L / 2 + 0.05 : h.u1 >= h.L / 2 - 0.05))[0];
+        if (H2) { const u2 = side > 0 ? H2.u0 + 0.35 : H2.u1 - 0.35, [nx2, nz2, , , tx2, tz2] = SIDES[s2], half2 = (nx2 ? 4 * o.b : 4 * o.deep) / 2, [qx, qz] = w.world(o, nx2 * (half2 + 0.5) + tx2 * u2, nz2 * (half2 + 0.5) + tz2 * u2);
+          if (!w.solid(qx, c.y - 0.6, qz) && !w.solid(qx, c.y - 1.4, qz)) { this.startMove({ u: c.u, y: c.y, s: c.s, uEnd: side * (L2 + 0.25), uAlt: side > 0 ? -H2.L / 2 - 0.25 : H2.L / 2 + 0.25 }, { u: u2, y: H2.y, s: s2, h: H2 }, 'corner', 0.55); b.ev.push('corner'); return; } } }
+      c.strain = 0.6;
+    }
+    // hanging still: the feet find what they can, the body settles
+    this.feet(); this.place(); b.vx = b.vz = 0;
   }
+  // a foothold under the hands, if there is one: braced against the wall with the feet on it, or hanging free
+  feet() { const c = this.b.cl, y = c.y; let best = null; for (const h of holdsOf(c.o)[c.s]) { const dy = y - h.y; if (dy < 1.05 || dy > 2.05) continue; if (Math.max(0, h.u0 - c.u, c.u - h.u1) > 0.5) continue; if (!best || Math.abs(dy - 1.55) < Math.abs(y - best.y - 1.55)) best = h; } c.foot = best ? best.y : null; c.hangFree = !best && !(this.w.ground(this.b.x, this.b.z, y) > y - 2.3); }
+  // pull up over the parapet onto the roof
+  overTop() { const b = this.b, c = b.cl, o = c.o, [nx, nz, , , tx, tz] = SIDES[c.s], P = this.w.wallPlane(o, c.s, c.y - 2), lx = nx * (P.half - 0.75) + tx * c.u, lz = nz * (P.half - 0.75) + tz * c.u, ry = this.w.roofAt(o, lx, lz), [x, z] = this.w.world(o, lx, lz);
+    b.cl = null; if (ry === null) { b.state = 'move'; b.air = 1; return; } b.y = c.y - MOVE.hang; this.mantle({ x, z, y: ry, up: ry - b.y }, [-c.wn[0], -c.wn[1]]); b.m.T = 0.6; b.ev.push('pullup'); }
   mantle(L, f) { const b = this.b; b.state = 'mantle'; b.t = 0; b.m = { x0: b.x, z0: b.z, y0: b.y, x1: L.x, z1: L.z, y1: L.y, dx: f[0], dz: f[1], T: 0.26 + L.up * 0.17, up: L.up }; b.buf = 0; b.air = 0; b.vy = 0; b.ev.push('mantle'); }
   track(dt, ox, oz, of) { const b = this.b; if (dt <= 0) return; const k = Math.min(1, dt * 8); b.ax += ((b.vx - ox) / dt - b.ax) * k; b.az += ((b.vz - oz) / dt - b.az) * k; b.yawRate += (wrap(b.face - of) / dt - b.yawRate) * k;
     // how fast the run itself is bending (not the body swinging round), for the lean into turns

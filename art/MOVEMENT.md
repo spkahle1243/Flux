@@ -29,14 +29,48 @@ No stored animation: every frame is posed from how the body is moving, after Dav
 
 A boom over the right shoulder. It follows quickly side to side and softly up and down, so jumps and stairs don't jolt it. It pulls in at once when something is in the way and eases back out. It widens slightly at sprint speed and in a slide, tilts a hair into hard turns, and shortens indoors.
 
-## Climbing (December)
+## Climbing (December, second pass: handholds)
 
-Assassin's Creed is the model: climbing and running are one system, quick to go up and just as easy to come down. Every move is still a believable reach, not a float.
+Assassin's Creed is the model, and what makes it work is that **you climb on things**. A climb is a route you read on the building.
 
-- **Any house wall with a grip is climbable**: stone, timber, windows and sills. Walls glazed with ice in the Ice Quarter are not, and a ruin has nothing to climb to. You can see which is which.
-- **Getting on.** Jump at a wall, sprint into it, or hit it in mid-air while pushing toward it. From the ground you run a couple of metres up it first.
-- **On the wall.** W climbs, hand over hand, at 2.3 m/s, or 3.1 m/s with Shift. A and D shimmy along, round corners and onto the next face. S climbs down. Space leaps about 1.5 m up, or sideways if you're pushing along the wall. Pull away and press Space to kick off backwards. C lets go.
-- **Over the top.** Reach the eaves and you pull yourself onto the roof. Roofs are walkable all the way to the ridge.
-- **Parkour down.** On a roof, C (or roll) at the edge hangs you off the eaves, ready to climb down.
-- **Rooftop highways.** About 30 tall buildings have ladders (the fastest way up, 3.4 m/s). Planks bridge a few lanes where the roofs nearly meet. Carts, crates and low walls still give you a boost, as in Assassin's Creed II.
+**Holds.** These are things you can see and hold:
+- window sills and lintels
+- the string course at the foot of every floor, and the band at the top of the ground floor
+- the frames of carved panels and the tops of door frames
+- the screened wooden boxes
+- the cornice under the parapet, and the parapet's top
+- ladder rungs
+- quoin stones up every corner
+
+Plain wall has none. Holds come from the same bay-by-bay choice the scene draws (`src/core/holds.js`), so a hold is never invisible and a ledge is never fake. Windows make the routes up a face. Corners always go all the way. Plain bays have to be crossed along a band.
+
+**Getting on.** Getting on a wall always takes Space:
+- Jump at a wall and your hands reach for the nearest hold within 2.25 m (or 2.95 m with a jump up to it).
+- In the air, a hand that passes a hold takes it.
+- On a roof, C at the edge drops you onto the cornice.
+
+Running or sprinting into a wall or a doorway never starts a climb. That was why doors were hard to get through.
+
+**On the wall.**
+
+| Control | What it does |
+|---|---|
+| W | Reaches up to the next hold, up to 1.75 m above and 0.65 m to either side, leaning toward the side you're pushing |
+| Space + W | Leaps up to 2.7 m, the long reach |
+| A, D | Slide your hands along a hold; at its end, reach across a gap of up to 0.85 m to the next |
+| Space + A or D | Leaps a gap of up to 2.2 m; a band that runs to the corner takes you round it |
+| S | Reaches down, or steps off near the ground |
+| C | Lets go |
+| Pull away + Space | Kicks off backwards |
+
+If nothing is in reach, the hand goes up, finds only wall, and comes back.
+
+**Over the top.** W from the top of the parapet pulls you over onto the roof, or onto a terrace where a top floor steps back.
+
+**The body** (`engine/climbpose.js`) places each hand on its hold and each foot on a hold below. If there is none it braces the feet on the wall, and if there's nothing at all within reach, the legs hang and swing. Every move has three beats: the leading hand lifts off and arcs to the new hold, the body follows with the hips rising into it, and the other hand catches up. Arms and legs are two-bone reaches; the trunk comes from the gait.
+
+**Tests:**
+- `node tools/climbtest.mjs <seed>` sends a climber up 40 houses with nothing but the controls. In seeds 5, 7 and 23, between 37 and 38 of 40 reach the roof, in 6–7 s on average.
+- `node tools/doortest.mjs <seed>` walks and sprints at every door, from straight on and at an angle. All of them end up inside; none start a climb.
+
 - **Tuning the lean.** The body's lean now runs through critically damped springs with small targets, and the bank follows how fast the run is actually turning. When the body swings round to face a new direction, that no longer counts as a turn.

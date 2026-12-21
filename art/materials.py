@@ -65,7 +65,7 @@ def paint(rgb, h, ang=None, length=None, layers=None, seed=1, jitter=.16, angj=.
 # ---- the surfaces. height 0..1; rgb linear ------------------------------------------------
 def plaster(s=11):
     """clay plaster, trowelled by hand and baked: a warm neutral the game tints per house, mud brick where it has flaked"""
-    n = fbm(3, s); m = fbm(7, s + 3, 5); run = fbm(22, s + 7, 4, fy=2); c = ramp(['#a98a70', '#c2a184', '#d4b596', '#e0c6a8'], n * .55 + m * .45 + .05)
+    n = fbm(3, s); m = fbm(7, s + 3, 5); run = fbm(22, s + 7, 4, fy=2); c = ramp(['#b89a80', '#ceae92', '#ddc0a4', '#e9d3b8'], n * .55 + m * .45 + .05)
     tr = fbm(10, s + 12, 3, fy=5); c = c * (.94 + .12 * sm(.45, .7, tr))[..., None]; c = mix(c, c * hexc('#c79a7a') / .55, sm(.55, .72, run) * .22)
     bare = sm(.70, .72, warp(fbm(4, s + 40, 5), .05, 9, s)); ids, D, _, _ = blocks(15, s, .12, .2, .006, .01); st = ramp(['#7d5641', '#946650', '#a5765a', '#8a624c'], per(ids, s)) * (.62 + .5 * sm(0, .016, D))[..., None]; lip = np.clip(blur(bare, 2.5) - blur(bare, 7), 0, 1) * 2
     c = mix(c, st, bare); c = c * (1 + lip[..., None] * .9); cr = cracks(s + 2, 4, .008, .52) * (1 - bare); c = c * (1 - .45 * cr[..., None]); h = .62 + (m - .5) * .25 + (tr - .5) * .08 - bare * (.34 - .2 * sm(0, .016, D)) - cr * .2

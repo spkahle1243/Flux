@@ -61,10 +61,9 @@ export class Gait {
     if (b.state === 'slide') { const k = ss(0, 0.12, b.t); tL = tL * (1 - k) + 0.86 * k; kL = kL * (1 - k) - 0.1 * k; tR = tR * (1 - k) + 0.3 * k; kR = kR * (1 - k) - 2.0 * k; hipY -= 0.16 * k; hipX = hipX * (1 - k) + 0.05 * k; aL = aL * (1 - k) + 0.9 * k; eL = 0.6; aR = aR * (1 - k) - 0.2 * k; zR = 0.55; eR = 0.3; }
     if (b.state === 'roll') { const k = cl(b.t / 0.55, 0, 1), e = k * k * (3 - 2 * k), tuck = Math.sin(Math.PI * Math.min(1, k * 1.1)); spin = -TAU * e; spinY = 0.72; tL = tR = 0.3 + 1.45 * tuck; kL = kR = -0.4 - 1.9 * tuck; aL = aR = 0.6 + 0.8 * tuck; eL = eR = 0.6 + 1.0 * tuck; zL = -0.15; zR = 0.15; hipX = -0.5 * tuck; hipY = -0.38 * tuck; }
     if (b.state === 'mantle') { const m = b.m, k = cl(b.t / m.T, 0, 1), reach = 1 - ss(0.0, 0.55, k), push = ss(0.25, 0.7, k) * (1 - ss(0.8, 1, k)); aL = aR = 2.7 * reach + (-0.3) * push + 0.1; eL = eR = 0.2 + 1.2 * push; zL = -0.25; zR = 0.25; tL = 0.3 + 1.2 * push; kL = -0.4 - 1.6 * push; tR = -0.1 + 0.5 * push; kR = -0.6 - 0.6 * push; hipX = -0.35 * push - 0.1; }
-    if (b.state === 'climb' && b.cl) { // hand over hand: one arm reaches while the opposite foot pushes
-      const c = b.cl, q = (c.dist / 0.85) * Math.PI, sw = Math.sin(q), lp = c.leap > 0 ? c.leap / 0.3 : 0, sideM = Math.min(1, Math.abs(c.vu) / 1.2), still2 = 1 - Math.min(1, (Math.abs(c.vy) + Math.abs(c.vu)) / 0.8), sway = Math.sin(this.t * 1.6) * 0.04 * still2;
-      aL = 2.55 + 0.45 * sw + 0.35 * lp; aR = 2.55 - 0.45 * sw + 0.35 * lp; eL = 0.35 + 0.75 * Math.max(0, -sw) * (1 - lp); eR = 0.35 + 0.75 * Math.max(0, sw) * (1 - lp); zL = -0.22 - 0.35 * sideM; zR = 0.22 + 0.35 * sideM;
-      tL = 0.75 - 0.55 * sw - 0.5 * lp; tR = 0.75 + 0.55 * sw - 0.5 * lp; kL = -1.25 - 0.55 * Math.max(0, -sw) + 0.9 * lp; kR = -1.25 - 0.55 * Math.max(0, sw) + 0.9 * lp; hipX = 0.05; hipY = -0.05 + sway; hipYaw = 0.08 * sw * (1 - sideM); }
+    if (b.state === 'climb' && b.cl) { // the limbs are placed on the holds afterwards (engine/climbpose.js); here only the trunk: close to the wall, swaying a little, the hips rising into each move
+      const c = b.cl, k = c.mv ? Math.min(1, c.mv.t / c.mv.T) : 0, push = Math.sin(Math.PI * k), sway = Math.sin(this.t * 1.4) * 0.03 * (c.mv ? 0 : 1); aL = aR = 2.6; eL = eR = 0.3; tL = tR = 0.6; kL = kR = -1.0;
+      hipX = 0.12 - 0.1 * push + (c.hangFree ? -0.1 : 0); hipY = -0.03 + sway + 0.04 * push; hipYaw = (c.mv ? c.mv.lead * 0.12 * push : 0); hipZ = (c.mv && c.mv.kind === 'side' ? c.mv.lead * 0.08 * push : 0); }
     // ---- the head keeps its eyes level and looks where you look ----
     const hy = this.headY.go(cl(wrap(look - b.face), -1.0, 1.0) * 0.7 * (b.state === 'move' ? 1 : 0.2), dt);
     // ---- apply ----
