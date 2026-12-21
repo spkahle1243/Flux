@@ -167,10 +167,10 @@ export function buildValley(st, kit, tex, vol, { phone = false } = {}) {
   root.add(dust(phone ? 1600 : 5000));
   st.scene.add(root); st.scene.fogNode = vec4(haze(positionWorld, output.rgb), output.a); st.scene.backgroundNode = vec4(skyNode(), 1);
   // the mood: a hot afternoon going gold, nobody home
-  st.light(new THREE.Vector3(0.50, 0.46, 0.73), new THREE.Color(1.0, 0.85, 0.62), 4.0); st.cam.far = 5200; st.cam.updateProjectionMatrix(); st.span = 64;
+  st.light(new THREE.Vector3(0.46, 0.74, 0.50), new THREE.Color(1.0, 0.87, 0.66), 3.8); st.cam.far = 5200; st.cam.updateProjectionMatrix(); st.span = 64;
   Object.assign(st.sun.shadow.camera, { left: -64, right: 64, top: 64, bottom: -64, far: 260 }); st.sun.shadow.camera.updateProjectionMatrix();
   L.sky.value.setRGB(0.46, 0.58, 0.78); L.bounce.value.setRGB(0.62, 0.46, 0.32); L.skyI.value = 0.92; L.fogNear.value.setRGB(0.46, 0.42, 0.40); L.fogFar.value.setRGB(0.84, 0.74, 0.62); L.zenith.value.setRGB(0.16, 0.34, 0.66); L.fogSun.value.setRGB(1.3, 1.0, 0.66); L.fogD.value = 0.00026; L.mistY.value = -2; L.mistD.value = 0.0007;
-  L.lit.value = 0.0; L.lampI.value = 0.0; L.glow.value = 1; L.snow.value = 0.4; L.frost.value = 0.0; L.sat.value = 0.9; L.volOn.value = 0; L.cloud.value = 0.5;
+  L.lit.value = 0.0; L.lampI.value = 0.0; L.glow.value = 1; L.snow.value = 0.45; L.frost.value = 0.0; L.sat.value = 0.92; L.volOn.value = 0; L.cloud.value = 0.56;
   st.G.sat.value = 1.0; st.G.con.value = 1.12; st.G.shadow.value.setRGB(0.92, 0.93, 1.06); st.G.light.value.setRGB(1.05, 1.0, 0.92); st.G.exp.value = 1.0; st.G.vig.value = 0.36;
   return { town, S, root, fire: f, crew, mat, ms: Math.round(performance.now() - t0) };
 }

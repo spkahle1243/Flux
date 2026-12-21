@@ -56,3 +56,26 @@ The round **Draw** button raises the bow and draws. Drag it to aim, and let go t
 - `src/combat/sound.js`: every sound, made in code
 
 `node tools/fighttest.mjs` checks that shots land on the practice butts, that a still raider takes hits to the head, chest and legs, and that a crew notices you and shoots back.
+
+## The sandstorm
+
+The storm decides how long you can stay out. It runs in a cycle:
+
+| Phase | Length |
+|---|---|
+| Clear | 5 min (3.5 min the first time) |
+| Rising | 75 s |
+| Storm | 2 min |
+| Passing | 50 s |
+
+The top of the screen shows the clock: "Storm in 3:12", then "Storm coming", then "Sandstorm: get under a roof".
+
+**What the storm does:**
+
+- **Air:** fog thickens to about 30–40 m of sight. The air turns brown, the sun dims and reddens, and dust streams past.
+- **Wind:** it rises in pitch and loudness, and is muffled indoors. It leans on you out in the open (up to 0.7 m/s) and slows your walk by up to a third.
+- **Raiders:** they see 72 % less far and hear 55 % less far, so a storm is cover as well as danger.
+
+**Exposure.** Out in the open, exposure fills (about 40 s in a full storm). Under a roof, or within 14 m of the camp fire, it empties in about 14 s. While the bar is full you lose 9 hp a second, cough, and the edges of the view go brown. If the storm kills you, the crew brings you back to camp.
+
+**K** calls the storm now, for trying it out. The code is in `src/combat/storm.js`, the wind in `sound.js` (`wind`, `cough`) and the clock in `hud.js` (`storm`). `node tools/stormtest.mjs` runs it through.

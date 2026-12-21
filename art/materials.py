@@ -95,7 +95,7 @@ def roof(s=51, cols=('#5c2f22', '#7d4130', '#9a5639', '#ad6b48', '#8a6a52')):
     return paint(c, h, np.full((N, N), np.pi / 2), np.full((N, N), .85), seed=s, jitter=.16, angj=.5)
 def paving(s=61):
     """sandstone flags worn smooth, sand in the joints"""
-    a, b, ids = voro(70, s, 1.0, 2); a, b = warp(a, .02, 6, s), warp(b, .02, 6, s); ids = warp(ids, .02, 6, s); D = (b - a) * .5; m = fbm(8, s, 5); t = per(ids, s); c = ramp(['#8d6a52', '#a98266', '#c09a7b', '#d2b08e', '#b8987e'], t * .65 + m * .45 - .03); ins = sm(.0, .0055, D); ed = ins * (1 - sm(.005, .016, D)); c = c * (1 + ed * .30)[..., None] * (.9 + .2 * fbm(3, s + 4))[..., None]; c = mix(hexc('#a88660') * np.ones((N, N, 3)) * (.8 + .3 * m[..., None]), c, ins); cr = cracks(s + 5, 5, .008, .54); c = c * (1 - .35 * cr)[..., None]
+    a, b, ids = voro(70, s, 1.0, 2); a, b = warp(a, .02, 6, s), warp(b, .02, 6, s); ids = warp(ids, .02, 6, s); D = (b - a) * .5; m = fbm(8, s, 5); t = per(ids, s); c = ramp(['#8a5f43', '#a7714f', '#bb8862', '#cc9d73', '#b07c5e'], t * .65 + m * .45 - .03); ins = sm(.0, .0055, D); ed = ins * (1 - sm(.005, .016, D)); c = c * (1 + ed * .30)[..., None] * (.9 + .2 * fbm(3, s + 4))[..., None]; c = mix(hexc('#a88660') * np.ones((N, N, 3)) * (.8 + .3 * m[..., None]), c, ins); cr = cracks(s + 5, 5, .008, .54); c = c * (1 - .35 * cr)[..., None]
     wear = sm(.5, .7, fbm(5, s + 9, 4)) * ins; c = mix(c, c * 1.16, wear); return paint(c, .2 + ins * (.4 + (t - .5) * .22 + (m - .5) * .2 + .08 * sm(.01, .05, D)) - cr * .1, per(ids, s + 2) * 3.1, seed=s, jitter=.14)
 def snow(s=71):
     """sand (the layer keeps its old name): wind ripples over soft dunes, light on their faces, a little dark grit in the troughs"""

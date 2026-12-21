@@ -53,7 +53,7 @@ export const STREETS = [
   { name: 'Chandlers Row', w: 4, pts: [[132, -4], [116, -18], [98, -16]] },
 ];
 export const PLAZAS = [
-  { name: 'Saint Ember\u2019s', x: 190, z: -62, r: 46, edge: 14, walls: true },
+  { name: 'the Sun Court', x: 190, z: -62, r: 46, edge: 14, walls: true },
   { name: 'the Market', x: 115, z: 13, r: 20, edge: 22 },
   { name: 'the Camp', x: -75, z: 62, r: 15 },
   { name: 'Well Square', x: 68, z: -100, r: 11, edge: 16 },
@@ -286,7 +286,7 @@ export class Town {
   }
   forest() {
     for (let gz = -1500; gz < 1500; gz += 19) for (let gx = -1500; gx < 1500; gx += 19) {
-      const x = gx + (hash(gx, gz, 1) - 0.5) * 15, z = gz + (hash(gx, gz, 2) - 0.5) * 15, d = Math.hypot(x - 20, z - 10); if (d > 1450) continue; const ax = Math.abs(x - RIVER(z)), wet = Math.max(0, 1 - ax / 260), dens = noise3(x * 0.006, 4, z * 0.006) + (noise3(x * 0.03, 7, z * 0.03) - 0.5) * 0.4 + wet * 0.35; if (dens < 0.5) continue;
+      const x = gx + (hash(gx, gz, 1) - 0.5) * 15, z = gz + (hash(gx, gz, 2) - 0.5) * 15, d = Math.hypot(x - 20, z - 10); if (d > 1450) continue; const ax = Math.abs(x - RIVER(z)), wet = Math.max(0, 1 - ax / 260), dens = noise3(x * 0.006, 4, z * 0.006) + (noise3(x * 0.03, 7, z * 0.03) - 0.5) * 0.4 + wet * 0.35; if (dens < (ax > 300 ? 0.64 : 0.5)) continue;
       if (ax < 30) continue; const [t, gd] = alongGlacier(x, z); if (t > -0.25 && t < 1.3 && gd < 200) continue;
       const inTown = x > -280 && x < 310 && z > -280 && z < 260; let y; if (inTown) { const st = this.street(x, z); if (st.d < st.hw + 10) continue; if (this.near(x, z).some((o) => o.house || o.r > 3)) continue; for (const p of PLAZAS) if (Math.hypot(x - p.x, z - p.z) < p.r + 10) { y = null; break; } y = this.H(x, z); if (Math.abs(x - 115) < 160 && Math.abs(z + 20) < 140) continue; } else y = baseH(x, z);
       if (y == null || y > 330) continue; const e = 3, sl = Math.hypot(baseH(x + e, z) - baseH(x - e, z), baseH(x, z + e) - baseH(x, z - e)) / (2 * e); if (sl > 0.75) continue;

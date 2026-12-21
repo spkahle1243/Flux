@@ -182,13 +182,13 @@ def bed(k): # the gorge floor: a frozen river between drifts
     k.grid(f, 70, 70, 'snow', uv=lambda u, v: (u * 190, v * 190))
 def river(k): k.grid(lambda u, v: (-420 + 840 * u, -420 + 840 * v, 2.2), 8, 8, 'ice', uv=lambda u, v: (u * 220, v * 220))
 def icecol(k, seed=1, H=32, w=2.35):
-    """old ice standing in a street: a trunk of fused flutes, broad at the foot, broken into shelves"""
+    """a pillar of wind-cut sandstone where the dune meets the town: fluted, broad at the foot, broken into shelves"""
     sd = seed * 11.3; nu, nv = (40, 34) if not k.lod else (14, 10)
     def f(u, v):
         a = u * 2 * pi; z = H * v ** 1.25; ca, sa = math.cos(a), math.sin(a); sq = 1 / max(abs(ca), abs(sa)) ** .72; nx, ny = ca * 1.7 + sd, sa * 1.7; fl = abs(mn.noise(Vector((nx * 1.5, ny * 1.5, z * .05)))) * 1.1; big = mn.noise(Vector((nx * .7, ny * .7, z * .16 + sd))); step = mn.cell(Vector((nx * .8, ny * .8, math.floor(z * .23 + big * 1.2)))) - .5
         r = w * sq * (1.0 + .34 * math.exp(-z * .55) - .34 * fl + .22 * big + .16 * step + .10 * max(0, z - 12) / 12); return (ca * r, sa * r, z - .3)
-    k.grid(f, nu, nv, 'ice', uv=lambda u, v: (u * 15, H * v ** 1.25))
-    for i in range(0 if k.lod else 16): a = k.r.random() * 6.28; z = k.r.choice([3.4, 5.2, 7.6, 10]) + k.r.random(); r = w * 1.02; l = k.r.uniform(.5, 1.9); k.lathe([(.10 * l, .3), (.07 * l, -l * .35), (0, -l)], 6, 'ice', math.cos(a) * r, math.sin(a) * r, z)
+    k.grid(f, nu, nv, 'rock', uv=lambda u, v: (u * 15, H * v ** 1.25))  # wind-cut sandstone now, not ice
+    for i in range(0): a = k.r.random() * 6.28; z = k.r.choice([3.4, 5.2, 7.6, 10]) + k.r.random(); r = w * 1.02; l = k.r.uniform(.5, 1.9); k.lathe([(.10 * l, .3), (.07 * l, -l * .35), (0, -l)], 6, 'ice', math.cos(a) * r, math.sin(a) * r, z)
 def shards(k): # ice that has come down
     for i in range(13): a = k.r.random() * 6.28; q = k.r.random() ** .6 * 1.5; s = k.r.uniform(.25, .75) * (1.5 - q * .45); k.at(math.cos(a) * q, math.sin(a) * q, -.1, rz=k.r.random() * 6, rx=k.r.uniform(-.6, .6), ry=k.r.uniform(-.6, .6)); k.lathe([(.30 * s, 0), (.42 * s, .5 * s), (.26 * s, 1.3 * s), (0, 1.75 * s)], 5, 'ice'); k.pop()
     k.snowcap(-1.4, 1.4, -1.3, 1.3, -.02, .32)
