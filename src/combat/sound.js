@@ -36,3 +36,12 @@ export function shout(kind, v = 1, pan = 0) { if (!ok() || v < 0.04) return; con
 export function swing(v = 1, pan = 0) { if (!ok()) return; const f = noise(now(), 0.25, 500, 1.5, 0.2 * v, 0.05, 'bandpass', pan); f.frequency.exponentialRampToValueAtTime(1600, now() + 0.22); }
 export function pickup() { if (!ok()) return; const t = now(); noise(t, 0.05, 2500, 4, 0.12, 0.002); tone(t + 0.03, 700, 900, 0.06, 0.05, 'triangle'); }
 export function step(v = 1, pan = 0) { if (!ok() || v < 0.05) return; noise(now(), 0.06, 900, 0.9, 0.06 * v, 0.004, 'lowpass', pan); }
+// The wind: one long loop of filtered noise, louder and brighter as the storm rises, muffled when there are walls round you.
+let windSrc = null, windF = null, windG = null, windF2 = null;
+export function wind(k, inside, dt = 0.016) {
+  if (!ok()) return;
+  if (!windSrc) { windSrc = ctx.createBufferSource(); windSrc.buffer = noiseBuf; windSrc.loop = true; windF = ctx.createBiquadFilter(); windF.type = 'bandpass'; windF.Q.value = 0.7; windF2 = ctx.createBiquadFilter(); windF2.type = 'lowpass'; windG = ctx.createGain(); windG.gain.value = 0; windSrc.connect(windF); windF.connect(windF2); windF2.connect(windG); windG.connect(out); windSrc.start(); }
+  const t = now(), gust = 0.75 + 0.25 * Math.sin(t * 0.7) * Math.sin(t * 1.9 + 1), v = (0.025 + 0.42 * Math.pow(k, 1.2)) * gust * (inside ? 0.35 : 1);
+  windG.gain.setTargetAtTime(v, t, 0.25); windF.frequency.setTargetAtTime(260 + 900 * k * gust, t, 0.3); windF2.frequency.setTargetAtTime(inside ? 500 : 1400 + 3000 * k, t, 0.3);
+}
+export function cough() { if (!ok()) return; const t = now(); noise(t, 0.12, 700, 1.2, 0.25, 0.01); noise(t + 0.2, 0.1, 650, 1.2, 0.18, 0.01); }

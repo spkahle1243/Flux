@@ -19,14 +19,23 @@ const CSS = `
 #dirs{position:absolute;left:50%;top:50%}#dirs i{position:absolute;width:44px;height:6px;margin:-3px 0 0 -22px;background:#e2412b;border-radius:3px;opacity:0;transition:opacity .6s}
 .mark{position:absolute;transform:translate(-50%,-100%);font:800 18px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #000;opacity:0;transition:opacity .25s}
 .mark.q{color:#f2e8cf}.mark.x{color:#ff5a3c}
+#storm{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:4px 12px;border-radius:12px;background:#0007;text-shadow:0 1px 2px #000;letter-spacing:.02em;transition:color .5s,background .5s}
+#storm.rising{color:#ffd58a}#storm.storm{color:#ffb070;background:#3a1d0caa}
+#expo{position:absolute;left:18px;top:76px;width:180px;height:4px;background:#0008;border-radius:2px;overflow:hidden;opacity:0;transition:opacity .4s}#expo i{display:block;height:100%;width:0;background:linear-gradient(90deg,#d9a35c,#c2552c)}
+#sand{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 35%,#8a6238cc 100%);opacity:0;transition:opacity .5s}
 #dead{position:absolute;inset:0;background:#05080b;opacity:0;transition:opacity 1.2s;display:flex;align-items:center;justify-content:center;font:600 22px Inter,system-ui,sans-serif;color:#d9d2c3}
 `;
 export class Hud {
   constructor() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    const h = document.createElement('div'); h.id = 'hud'; h.innerHTML = '<div id="hurt"></div><div id="dirs"></div><div id="ret"><i></i><b></b></div><div id="hit"></div><div id="quiv"></div><div id="hp"><i></i></div><div id="dead"></div>'; document.body.appendChild(h);
+    const h = document.createElement('div'); h.id = 'hud'; h.innerHTML = '<div id="sand"></div><div id="storm"></div><div id="expo"><i></i></div><div id="hurt"></div><div id="dirs"></div><div id="ret"><i></i><b></b></div><div id="hit"></div><div id="quiv"></div><div id="hp"><i></i></div><div id="dead"></div>'; document.body.appendChild(h);
     this.el = h; this.ret = h.querySelector('#ret'); this.ring = this.ret.querySelector('i'); this.hitEl = h.querySelector('#hit'); this.quiv = h.querySelector('#quiv'); this.hpEl = h.querySelector('#hp i'); this.hurtEl = h.querySelector('#hurt'); this.dirs = h.querySelector('#dirs'); this.deadEl = h.querySelector('#dead');
+    this.stormEl = h.querySelector('#storm'); this.expoEl = h.querySelector('#expo'); this.expoBar = this.expoEl.querySelector('i'); this.sandEl = h.querySelector('#sand');
     this.hitT = 0; this.marks = new Map(); this.dirList = []; this.V = new THREE.Vector3();
+  }
+  storm(S) { // the clock, how full of sand you are, and the dust closing in round the edges
+    const t = S.label(); if (this.stormEl.textContent !== t) this.stormEl.textContent = t; this.stormEl.className = S.phase;
+    this.expoEl.style.opacity = S.exposure > 0.5 ? 1 : 0; this.expoBar.style.width = S.exposure.toFixed(1) + '%'; this.sandEl.style.opacity = Math.max(0, (S.exposure - 40) / 60).toFixed(2);
   }
   reticle(aim, power, full, sway, cam) { const show = aim > 0.4; this.ret.style.opacity = show ? 1 : 0; const r = 7 + 32 * (1 - power); this.ring.style.width = this.ring.style.height = 2 * r + 'px'; this.ret.classList.toggle('full', full); const px = (sway[0] / (cam.fov * Math.PI / 180)) * innerHeight, py = (sway[1] / (cam.fov * Math.PI / 180)) * innerHeight; this.ret.style.transform = `translate(${-px}px,${-py}px)`; }
   hit(head, kill) { this.hitT = kill ? 0.5 : 0.28; this.hitEl.className = kill ? 'kill' : head ? 'head' : ''; }

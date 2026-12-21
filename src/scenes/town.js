@@ -10,10 +10,12 @@ export const ICE_Y = -3.3;
 export const GLACIER = { snout: [-112, -56], head: [-390, -222] };
 const ridged = (x, z, f, o) => { let v = 0, a = 1, t = 0; for (let i = 0; i < o; i++) { const n = noise3(x * f + 11.3, 2.1 + i * 3.7, z * f - 4.2); v += (1 - Math.abs(n * 2 - 1)) * a; t += a; a *= 0.5; f *= 2.03; } return v / t; };
 export function alongGlacier(x, z) { const [sx, sz] = GLACIER.snout, [hx, hz] = GLACIER.head, dx = hx - sx, dz = hz - sz, t = ((x - sx) * dx + (z - sz) * dz) / (dx * dx + dz * dz), q = Math.max(0, Math.min(1.25, t)); return [t, Math.hypot(x - sx - dx * q, z - sz - dz * q)]; }
-// The land before anybody built on it.
-export function baseH(x, z) {
+// The land before anybody built on it. RELIEF scales every rise and fall except the river's own channel (2/3 of the first valley).
+export const RELIEF = 2 / 3;
+export function baseH(x, z) { return 1.2 - 5.4 * (1 - sm(12, 25, Math.abs(x - RIVER(z)))) + RELIEF * (land(x, z) - 1.2); }
+function land(x, z) {
   const ax = Math.abs(x - RIVER(z));
-  let h = 1.2 + Math.min(ax, 300) * 0.03 - 5.4 * (1 - sm(12, 25, ax));
+  let h = 1.2 + Math.min(ax, 300) * 0.03;
   h += 38 * Math.exp(-(((x - 185) / 115) ** 2 + ((z + 58) / 130) ** 2)); // the old town's hill
   h += 9 * Math.exp(-(((x + 125) / 85) ** 2 + ((z - 115) / 75) ** 2)); // a low rise across the river
   const far = sm(380, 1700, Math.hypot(x * 0.8, z * 0.55));
@@ -70,7 +72,7 @@ export class Town {
   constructor(seed = 5) {
     this.r = rng(seed); this.decks = []; this.obs = []; this.cells = new Map(); this.zones = new Map(); this.zoneList = []; this.count = {}; this.houses = []; this.props = []; this.trees = []; this.pois = [];
     for (const p of PLAZAS) { let v = 0, n = 0; for (let a = 0; a < 6.28; a += 0.5) for (const d of [0, p.r * 0.5, p.r]) { v += baseH(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d); n++; } p.y = v / n + (p.walls ? 1 : 0); }
-    this.smoothGrid(); this.lay(); this.landmarks(); this.place(); this.locks = makeLocks(this); this.plan(); this.highways(); this.dress(); this.forest();
+    this.smoothGrid(); this.lay(); this.landmarks(); this.place(); this.locks = makeLocks(this); this.plan(); this.highways(); this.dress(); this.forest(); this.scrub();
   }
   // a softened copy of the land, so streets ride it instead of every bump
   smoothGrid() {
@@ -175,7 +177,7 @@ export class Town {
   // ---- landmarks first, so the houses make room for them ----
   landmarks() {
     const P = PLAZAS[0], c = { name: 'cathedral', x: P.x, z: P.z, yaw: -Math.PI / 2, s: 1.1 }; this.cathedral = c; this.block({ x: P.x + 2, z: P.z, yaw: c.yaw, hw: 18.5, hd: 32, y0: -99, y1: 999 });
-    this.pois.push({ name: 'Saint Ember\u2019s', x: P.x, z: P.z, kind: 'landmark' }, { name: 'the Market', x: 115, z: 13, kind: 'open' }, { name: 'the broken bridge', x: XR, z: ZB, kind: 'choke' }, { name: 'the Quay', x: RIVER(-40) + 40, z: -40, kind: 'loot' }, { name: 'Well Square', x: 68, z: -100, kind: 'quiet' }, { name: 'the Camp', x: -75, z: 62, kind: 'rivals' }, { name: 'the Ice Quarter', x: -92, z: -40, kind: 'buried' }, { name: 'South Gate', x: 148, z: 119, kind: 'vantage' }, { name: 'Back Lane', x: 265, z: -70, kind: 'flank' });
+    this.pois.push({ name: 'the Sun Court', x: P.x, z: P.z, kind: 'landmark' }, { name: 'the Market', x: 115, z: 13, kind: 'open' }, { name: 'the broken bridge', x: XR, z: ZB, kind: 'choke' }, { name: 'the Quay', x: RIVER(-40) + 40, z: -40, kind: 'loot' }, { name: 'Well Square', x: 68, z: -100, kind: 'quiet' }, { name: 'the Camp', x: -75, z: 62, kind: 'rivals' }, { name: 'the Buried Quarter', x: -92, z: -40, kind: 'buried' }, { name: 'South Gate', x: 148, z: 119, kind: 'vantage' }, { name: 'Back Lane', x: 265, z: -70, kind: 'flank' });
     // the cathedral precinct's wall, open where streets come in
     const ins = []; for (const s of this.streets) for (const p of s.p) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > P.r - 3 && d < P.r + 6) ins.push(Math.atan2(p.z - P.z, p.x - P.x)); }
     this.walls = []; const n = Math.round((2 * Math.PI * (P.r + 0.5)) / 12);
@@ -185,9 +187,9 @@ export class Town {
     for (const [i, x] of BRIDGE.spans.entries()) if (i !== BRIDGE.broken) for (const sg of [-1, 1]) this.block({ x, z: ZB + sg * 3.55, yaw: 0, hw: 7.2, hd: 0.3, y0: DECK - 0.5, y1: DECK + 1.3 });
     // the glacier, as a row of fat circles
     const [sx, sz] = GLACIER.snout, [hx, hz] = GLACIER.head; for (let t = 0; t <= 1.0001; t += 0.05) { const w = 52 * (0.7 + 0.3 * t) * Math.pow(Math.max(0.02, 1 - Math.pow(1 - t, 10)), 0.3); this.block({ x: sx + (hx - sx) * t, z: sz + (hz - sz) * t, r: Math.max(6, w * 0.92), circle: true, y0: -99, y1: 999 }); }
-    this.towers = [{ n: 'tower2', x: 160, z: 126, s: 1 }, { n: 'tower0', x: 246, z: -78, s: 1 }, { n: 'tower1', x: -222, z: 52, s: 0.9 }, { n: 'tower0', x: 58, z: -150, s: 0.8 }]; for (const t of this.towers) this.block({ x: t.x, z: t.z, r: 4.2 * t.s, circle: true, y0: -99, y1: 999 });
+    this.towers = [{ n: 'stower0', x: 160, z: 126, s: 1 }, { n: 'rtower0', x: 246, z: -78, s: 1 }, { n: 'rtower1', x: -222, z: 52, s: 1 }, { n: 'rtower0', x: 58, z: -150, s: 0.85 }]; for (const t of this.towers) this.block({ x: t.x, z: t.z, r: 4.2 * t.s, circle: true, y0: -99, y1: 999 });
   }
-  ward(x, z) { const ax = x - RIVER(z), [t, d] = alongGlacier(x, z); if (t > -0.35 && t < 0.5 && d < 70 + 60 * Math.max(0, -t)) return 'ice'; if (ax < 0) return 'west'; if (ax < 72) return 'quay'; return 'hill'; }
+  ward(x, z) { const ax = x - RIVER(z), [t, d] = alongGlacier(x, z); if (t > -0.35 && t < 0.5 && d < 70 + 60 * Math.max(0, -t)) return 'dunes'; if (ax < 0) return 'west'; if (ax < 72) return 'quay'; return 'hill'; }
   // ---- houses along the streets ----
   fits(h) {
     const { x, z, c, s, W, D } = h, pts = []; for (let a = -1; a <= 1.0001; a += 0.25) for (let b = -1; b <= 1.0001; b += 0.25) if (Math.abs(a) === 1 || Math.abs(b) === 1 || (a === 0 && b === 0)) pts.push([x + (a * W) / 2 * c + (b * D) / 2 * s, z - (a * W) / 2 * s + (b * D) / 2 * c]);
@@ -206,15 +208,16 @@ export class Town {
   }
   house(fx, fz, yaw, b, y, ward, row = 0, spec = null) { // fx,fz: middle of the front wall
     const r = this.r; if (!spec) spec = this.spec(ward, null, fx, fz, row); if (row && spec.b > 2) spec = { ...spec, b: 2 }; b = spec.b; const ST = STYLES[spec.style], deep = spec.deep, W = 4 * b, D = 4 * deep, c = Math.cos(yaw), s = Math.sin(yaw), s_ = s, x = fx - s * D / 2, z = fz - c * D / 2;
-    const P = { hill: [0.05, 0.08, [0.35, 0.45, 0.2], [0.1, 0.45, 0.35, 0.1]], quay: [0.06, 0.1, [0, 0.5, 0.5], [0.3, 0.5, 0.2, 0]], west: [0.15, 0.13, [0.5, 0.5, 0], [0.4, 0.5, 0.1, 0]], ice: [0.3, 0.2, [0.5, 0.5, 0], [0.6, 0.4, 0, 0]] }[ward];
+    const P = { hill: [0.05, 0.08, [0.35, 0.45, 0.2], [0.1, 0.45, 0.35, 0.1]], quay: [0.06, 0.1, [0, 0.5, 0.5], [0.3, 0.5, 0.2, 0]], west: [0.15, 0.13, [0.5, 0.5, 0], [0.4, 0.5, 0.1, 0]], dunes: [0.3, 0.2, [0.5, 0.5, 0], [0.6, 0.4, 0, 0]] }[ward];
     const pick = (w) => { let t = r() * w.reduce((a, v) => a + v, 0); for (let i = 0; i < w.length; i++) if ((t -= w[i]) < 0) return i; return w.length - 1; };
-    let up = spec.up; const style = spec.style, jet = ST.jet, out = jet * up; void pick;
-    const h = { x, z, yaw, c, s, W: W + 2 * out + 0.6, D: D + 2 * out + 0.6, b, deep, y, up, style, ward, ruin: r() < P[0], broken: r() < P[1], gable: false, slate: r() < (ST.slate ?? (ward === 'quay' ? 0.6 : 0.3)), tint: r(), row, sheath: ward === 'ice' ? r() < 0.7 : r() < 0.04, drift: ward === 'ice' || ward === 'west' ? 1.6 + r() * 1.4 : r() < 0.5 ? 1 : 0, chimney: r() < 0.7, banner: ward === 'hill' && r() < 0.12 };
+    let up = spec.up; const style = spec.style, jet = ST.jet ?? 0, out = jet * up; void pick;
+    const h = { x, z, yaw, c, s, W: W + 2 * out + 0.6, D: D + 2 * out + 0.6, b, deep, y, up, style, ward, ruin: r() < P[0], broken: r() < P[1], gable: false, slate: r() < (ST.slate ?? (ward === 'quay' ? 0.6 : 0.3)), tint: r(), row, sheath: false, drift: ward === 'dunes' ? 1.8 + r() * 1.6 : ward === 'west' ? 1.1 + r() * 1.0 : r() < 0.35 ? 1 : 0, chimney: r() < 0.7, banner: ward === 'hill' && r() < 0.12 };
     h.type = spec.type; h.kind = spec.family; h.fn = spec.fn; const K0 = h.kind, small = K0 === 'cottage' || K0 === 'house' || K0 === 'long';
     if (!small) h.ruin = false; if (K0 === 'chapel' || K0 === 'market') h.chimney = false;
-    // the roof: flat behind battlements, crow-stepped gables, a gable to the street, or eaves to the street
-    h.roofForm = ST.roof === 'flat' ? 'flat' : 'pitched'; h.crow = ST.roof === 'crow';
-    h.gable = h.roofForm === 'pitched' && (h.crow ? b <= 3 : K0 === 'chapel' || K0 === 'tower' ? r() < 0.85 : K0 === 'warehouse' ? r() < 0.5 && b <= 4 : K0 === 'long' ? false : b <= 2 && deep >= 2 && r() < (ward === 'quay' ? 0.6 : 0.35));
+    // the roof: every roof is flat now, behind a parapet, and often a canvas pavilion stands on it
+    h.roofForm = 'flat'; h.crow = false; h.gable = false; h.broken = false;
+    h.par = ST.par[Math.floor(r() * ST.par.length)] + ST.w;
+    if (!h.ruin && r() < ST.canopy * (b * deep >= 4 ? 1.2 : 0.6)) { const big = b >= 2 && deep >= 2, cx = big ? (r() < 0.5 ? -1 : 1) * (2 * b - 2.1) : 0, cz = big ? (r() < 0.5 ? -1 : 1) * (2 * deep - 2.1) : 0; h.canopy = { n: r() < 0.55 ? 'canopy' : 'canopy2', lx: cx, lz: cz, s: big ? 1 : 0.82 }; }
     h.wash = ST.wash[Math.floor(r() * ST.wash.length)]; h.lining = ST.lining;
     if (h.ruin) h.up = Math.min(h.up, r() < 0.5 ? 0 : 1);
     // an inside is only worth having if the hill doesn't come in through the back wall
@@ -223,6 +226,7 @@ export class Town {
     // what each ground-floor bay is: a door, a window, an open arch, a niche, or wall
     const n = [b, deep, b, deep], rich = ward === 'hill' || ward === 'quay', K = h.kind; h.bays = n.map((m, sd) => Array.from({ length: m }, (_, i) => {
       if (K === 'market') return 'arc';
+      if (sd === 0 && ST.ground === 'arcade' && K !== 'chapel') return i % 2 === 0 ? 'arc' : 'win';
       if (sd === 0) { if (K === 'hall') return i === 0 || i === m - 1 ? 'door' : m > 3 && i % 2 ? 'arc' : 'win'; if (K === 'warehouse') return m === 3 ? (i === 1 ? 'door' : 'win') : i === 1 || i === m - 2 ? 'door' : 'win'; if (K === 'chapel') return i === 0 ? 'door' : 'niche'; if (K === 'long') return h.fn === 'alms' ? 'door' : i === 1 ? 'door' : 'win'; if (ST.ground === 'shop' && i === m - 1 && m > 1) return 'shop'; return rich || h.enter ? 'win' : 'solid'; }
       if (K === 'chapel' || K === 'tower') return i % 2 ? 'solid' : 'win'; if (K === 'hall') return r() < 0.6 ? 'win' : 'solid'; return h.enter && r() < 0.35 ? 'win' : 'solid'; }));
     if (!h.bays[0].includes('door') && K !== 'market') h.bays[0][Math.floor(r() * b)] = 'door';
@@ -230,8 +234,10 @@ export class Town {
     h.stoops = [];
     if (h.enter) { let doors = 0; h.bays.forEach((L, sd) => L.forEach((k, i) => { if (k !== 'door' && k !== 'arc') return; const [nx, nz, , , tx, tz] = SIDES[sd], Ln = sd % 2 ? D : W, u = -Ln / 2 + 4 * (i + 0.5), half = (nx ? W : D) / 2, lx = nx * (half + 1.5) + tx * u, lz = nz * (half + 1.5) + tz * u, g = this.H(x + lx * c + lz * s_, z - lx * s_ + lz * c), drop = y - g; if (g > y + 0.25 || drop > 1.9 || this.blockedAt(x + lx * c + lz * s_, z - lx * s_ + lz * c, g)) { L[i] = sd === 0 && k === 'door' ? 'closed' : 'win'; return; } doors++; if (drop > 0.12) h.stoops.push({ sd, u, w: k === 'arc' ? 1.5 : 1.05, drop }); })); if (!doors) h.enter = false; }
     if (!h.enter) h.bays = h.bays.map((L) => L.map((k) => (k === 'door' ? 'closed' : k === 'arc' ? 'win' : k)));
-    const pk = (a) => a[Math.floor(r() * a.length)]; h.U = [pk(ST.U[0]), pk(ST.U[1])]; h.oriel = -1; if (h.U[0] === 'u_oriel') { h.U[0] = 'u_twin'; h.oriel = b > 1 ? 1 : -1; }
-    h.gm = ST.ground === 'plank' ? { door: 'g_plankdoor', closed: 'g_plankshut', closedSide: 'g_plank', win: ['g_plank'], solid: 'g_plank', arc: 'g_plankdoor', niche: 'g_plank', shop: 'g_plank', always: 1 } : { door: 'g_open', closed: rich ? 'g_door' : 'g_plaindoor', closedSide: 'g_plain', win: ['g_window', 'g_window2'], solid: 'g_plain', arc: 'g_arcade', niche: 'g_niche', shop: h.enter ? 'g_shop' : 'g_shopshut' };
+    // the upper bays are chosen one by one, the same way here and in the floor plan, so every window has a hole behind it
+    const w = ST.w, seed = Math.floor(r() * 1e6); h.oriel = -1; h.U = [ST.U[0][0] + w, ST.U[1][0] + w];
+    h.ub = (sd, i, f) => { const L = ST.U[sd === 0 ? 0 : 1]; return L[Math.floor(hash(seed, sd * 31 + i * 7, f * 101 + 3) * L.length)] + w; };
+    h.gm = { door: 'g_sdoor' + w, closed: 'g_sdoorshut' + w, closedSide: 'g_sdoorshut' + w, win: ['g_swin' + w, 'g_swinr' + w], solid: ['g_swall' + w, 'g_spanel' + w, 'g_swall' + w], arc: 'g_sarch' + w, niche: 'g_spanel' + w, shop: (h.enter ? 'g_sshop' : 'g_sshopshut') + w, always: 1 };
     h.jet = jet; h.top = h.y + 4.2 + 3.2 * h.up; { const ro = h.jet * h.up, half = (h.gable ? W + 2 * ro : D + 2 * ro) / 2, sz = half / 4; h.roof = h.ruin ? null : h.roofForm === 'flat' ? { flat: true, ro } : { g: h.gable, half, sz, sy: sz * (ward === 'quay' ? 0.9 : 1.08), ro }; }
     h.climb = !h.ruin && !h.sheath; // ice-glazed walls give no grip
     h.R = Math.hypot(h.W, h.D) / 2; h.hw = h.W / 2; h.hd = h.D / 2; return h;
@@ -239,7 +245,7 @@ export class Town {
   }
   place() {
     const r = this.r; let tries = 0;
-    this.doors = this.doors || []; const put = (h) => { tries++; if (!this.fits(h)) return false; for (const d of this.doors) { const dx = d.x - h.x, dz = d.z - h.z; if (Math.abs(dx * h.c - dz * h.s) < h.W / 2 + 0.6 && Math.abs(dx * h.s + dz * h.c) < h.D / 2 + 0.6) return false; } this.doors.push(...this.doorPoints(h)); h.house = true; h.y0 = h.y - 8; h.y1 = h.y + 4.2 + 3.2 * h.up + (h.ruin ? 0 : 5.5 + 2.5 * (h.deep - 2)); this.houses.push(h); this.count[h.kind] = (this.count[h.kind] || 0) + 1; this.count[h.type] = (this.count[h.type] || 0) + 1; if (h.enter) this.enter(h); else this.block(Object.assign({}, h, { hw: 2 * h.b + 0.15, hd: 2 * h.deep + 0.15, y1: h.top + 0.05, solidHouse: true })); return true; };
+    this.doors = this.doors || []; const put = (h) => { tries++; if (!this.fits(h)) return false; for (const d of this.doors) { const dx = d.x - h.x, dz = d.z - h.z; if (Math.abs(dx * h.c - dz * h.s) < h.W / 2 + 0.6 && Math.abs(dx * h.s + dz * h.c) < h.D / 2 + 0.6) return false; } this.doors.push(...this.doorPoints(h)); h.house = true; h.y0 = h.y - 8; h.y1 = h.y + 4.2 + 3.2 * h.up + (h.ruin ? 0 : 5.5 + 2.5 * (h.deep - 2)); this.houses.push(h); this.count[h.kind] = (this.count[h.kind] || 0) + 1; this.count[h.type] = (this.count[h.type] || 0) + 1; if (h.enter) this.enter(h); else this.block(Object.assign({}, h, { hw: 2 * h.b + 0.15, hd: 2 * h.deep + 0.15, y1: h.top + 0.05, solidHouse: true })); if (h.canopy && !h.hatch) { const q = h.canopy, P = q.n === 'canopy' ? [-1, 1].flatMap((a) => [-1, 1].map((b) => [a * 1.6, b * 1.6])) : Array.from({ length: 6 }, (_, i) => [Math.cos(i * 1.047) * 1.8, Math.sin(i * 1.047) * 1.8]); for (const [a, b] of P) { const [px, pz] = this.world(h, q.lx + a * q.s, q.lz + b * q.s); this.block({ x: px, z: pz, r: 0.12, circle: true, y0: h.top + 0.2, y1: h.top + 2.8 }); } } return true; };
     for (const st of this.streets) for (const side of [-1, 1]) {
       let s = r() * 3; const len = st.p.length * 2;
       while (s < len - 3) {
@@ -268,13 +274,23 @@ export class Town {
     const C = PLAZAS[2]; this.camp = { x: C.x + 2, z: C.z + 1, y: this.ground(C.x + 2, C.z + 1) }; add('firepit', this.camp.x, this.camp.z, 0, 1, 1.0); add('tent', C.x - 6, C.z - 4, 0.5, 1, 2.0); add('tent', C.x + 8, C.z - 5, -0.7, 1, 2.0); add('crates', C.x - 4, C.z + 6, 0.3, 1, 1); add('cart', C.x + 9, C.z + 7, 2.2, 1, 1.6);
     this.crew = [{ x: C.x + 4.2, z: C.z + 0.2, yaw: Math.PI / 2 + 0.3, row: 2, pose: 'sit' }, { x: C.x - 0.2, z: C.z + 2.8, yaw: -2.2, row: 3, pose: 'stand' }, { x: C.x + 3.4, z: C.z + 4.6, yaw: 2.9, row: 5, pose: 'watch' }];
   }
+  // scrub along the river: the oasis the town was built for
+  scrub() {
+    this.bushes = [];
+    for (let gz = -900; gz < 900; gz += 7) for (let gx = -260; gx < 260; gx += 7) {
+      const z = gz + (hash(gx, gz, 11) - 0.5) * 8, x = RIVER(z) + gx + (hash(gx, gz, 12) - 0.5) * 8, ax = Math.abs(x - RIVER(z)); if (ax < 24) continue; const wet = 1 - ax / 260, d = noise3(x * 0.02, 13, z * 0.02) + wet * 0.5 - 0.42; if (d < 0.3 || hash(gx, gz, 14) > wet * 1.25) continue;
+      const inTown = x > -280 && x < 310 && z > -280 && z < 260; let y; if (inTown) { const st = this.street(x, z); if (st.d < st.hw + 3) continue; if (this.near(x, z).some((o) => o.house || o.r > 2.5 || o.solidHouse)) continue; if (PLAZAS.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 3)) continue; y = this.H(x, z); } else y = baseH(x, z);
+      const e = 3, sl = Math.hypot(baseH(x + e, z) - baseH(x - e, z), baseH(x, z + e) - baseH(x, z - e)) / (2 * e); if (sl > 0.6) continue; const k = hash(x, z, 15);
+      this.bushes.push({ n: 'bush' + (k < 0.6 ? 0 : 1), x, y: y - 0.05, z, yaw: k * 30, s: 0.7 + hash(z, x, 16) * 0.8 });
+    }
+  }
   forest() {
     for (let gz = -1500; gz < 1500; gz += 19) for (let gx = -1500; gx < 1500; gx += 19) {
-      const x = gx + (hash(gx, gz, 1) - 0.5) * 15, z = gz + (hash(gx, gz, 2) - 0.5) * 15, d = Math.hypot(x - 20, z - 10); if (d > 1450) continue; const dens = noise3(x * 0.006, 4, z * 0.006) + (noise3(x * 0.03, 7, z * 0.03) - 0.5) * 0.4; if (dens < 0.5) continue;
-      const ax = Math.abs(x - RIVER(z)); if (ax < 30) continue; const [t, gd] = alongGlacier(x, z); if (t > -0.25 && t < 1.3 && gd < 200) continue;
+      const x = gx + (hash(gx, gz, 1) - 0.5) * 15, z = gz + (hash(gx, gz, 2) - 0.5) * 15, d = Math.hypot(x - 20, z - 10); if (d > 1450) continue; const ax = Math.abs(x - RIVER(z)), wet = Math.max(0, 1 - ax / 260), dens = noise3(x * 0.006, 4, z * 0.006) + (noise3(x * 0.03, 7, z * 0.03) - 0.5) * 0.4 + wet * 0.35; if (dens < 0.5) continue;
+      if (ax < 30) continue; const [t, gd] = alongGlacier(x, z); if (t > -0.25 && t < 1.3 && gd < 200) continue;
       const inTown = x > -280 && x < 310 && z > -280 && z < 260; let y; if (inTown) { const st = this.street(x, z); if (st.d < st.hw + 10) continue; if (this.near(x, z).some((o) => o.house || o.r > 3)) continue; for (const p of PLAZAS) if (Math.hypot(x - p.x, z - p.z) < p.r + 10) { y = null; break; } y = this.H(x, z); if (Math.abs(x - 115) < 160 && Math.abs(z + 20) < 140) continue; } else y = baseH(x, z);
       if (y == null || y > 330) continue; const e = 3, sl = Math.hypot(baseH(x + e, z) - baseH(x - e, z), baseH(x, z + e) - baseH(x, z - e)) / (2 * e); if (sl > 0.75) continue;
-      const k = hash(x, z, 3); this.trees.push({ n: 'pine' + Math.floor(k * 2.999), x, y: y - 0.3, z, yaw: k * 40, s: 0.65 + hash(z, x, 4) * 0.7 }); if (d < 420) this.block({ x, z, r: 0.45, circle: true, y0: y - 2, y1: y + 20 });
+      const k = hash(x, z, 3); this.trees.push({ n: ax < 120 && k < 0.45 ? 'palm' + (Math.floor(k * 4.4) % 2) : 'acacia' + Math.floor(k * 2.999), x, y: y - 0.3, z, yaw: k * 40, s: 0.65 + hash(z, x, 4) * 0.7 }); if (d < 420) this.block({ x, z, r: 0.45, circle: true, y0: y - 2, y1: y + 20 });
     }
   }
 }

@@ -197,12 +197,13 @@ def stair4(k): # one cell of stairs climbing 1 m towards the back; the game stre
     n = 10
     for i in range(n): k.block(0, -2 + .4 * i + .2, -.9, 4.0, .44, .9 + (i + 1) / n, 'ashlar', bev=.03, jit=.006)
 def glacier(k, L=90, W=42, H=26, seed=1):
-    """the ice that came down the side valley and did not stop at the town"""
+    """the dune that came down the side valley and did not stop at the town (it was a glacier once, in the cold version)"""
     sd = seed * 4.7; nz = lambda a, b, c: mn.noise(Vector((a + sd, b, c)))
     def f(u, v):
         x = -L / 2 + L * u; a = pi * v; t = max(0, 1 - u ** 7) ** .5; w = W / 2 * (.7 + .3 * (1 - u)) * max(0.02, 1 - u ** 10) ** .3 * (1 + .10 * nz(x * .04, v * 3, 1)); h = H * t * (1 + .16 * nz(x * .03, v * 4, 2) + .06 * nz(x * .2, v * 9, 3))
-        crev = 2.2 * max(0, math.sin(x * .42 + 3 * nz(x * .05, v * 2, 4))) ** 12 * math.sin(a) ** 2 * t; flute = .9 * abs(nz(x * .02, a * 3, 5)) * math.sin(a); return (x, math.cos(a) * (w + flute), math.sin(a) ** .75 * h - crev - 3)
-    k.grid(f, 90 if not k.lod else 36, 28 if not k.lod else 12, 'ice', uv=lambda u, v: (u * L, v * W * 1.4), flip=True)
+        sa = max(0.0, math.sin(a)); crev = -1.2 * math.sin(x * .09 + 2 * nz(x * .03, v * 2, 4)) * sa ** 3 * t; flute = .5 * nz(x * .015, a * 2, 5) * sa  # dune ridges, not crevasses
+        return (x, math.cos(a) * (w + flute), sa ** .75 * h - crev - 3)
+    k.grid(f, 90 if not k.lod else 36, 28 if not k.lod else 12, 'snow', uv=lambda u, v: (u * L, v * W * 1.4), flip=True)
 def span(k, L=14, h=8.6, th=6.6):
     viaduct(k, span=L, h=h, th=th)
 def bridgepier(k, th=6.6):

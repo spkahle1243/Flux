@@ -7,13 +7,14 @@ import { Raiders } from './raiders.js';
 import { Hud } from './hud.js';
 import { Mesher } from '../scenes/interior.js';
 import * as SND from './sound.js';
+import { Storm } from './storm.js';
 const LABELS = Object.fromEntries(Object.entries(TYPES).map(([k, v]) => [k, v.label])), V = new THREE.Vector3();
 export class Fight {
-  constructor({ st, kit, V0, me, b, gait, I, phone, start, painted }) {
-    const town = V0.town; Object.assign(this, { st, kit, V0, me, b, gait, I, phone, town, start });
+  constructor({ st, kit, V0, me, b, gait, I, phone, start, painted, L }) {
+    const town = V0.town; Object.assign(this, { st, kit, V0, me, b, gait, I, phone, town, start, L });
     this.arrows = new Arrows(st.scene, kit, V0.mat, town, phone ? 32 : 64); this.bow = new Draw(); this.rig = new BowRig(me, kit, V0.mat, st.scene); this.raid = new Raiders(st.scene, kit, V0.mat, town, this.arrows); this.hud = new Hud();
     this.P = { hp: 100, alive: true, since: 99, deadT: 0, noises: [], stepT: 0 }; this.aimW = 0; this.touchDraw = false; this.shot = null; this.kick = 0; this.butts = [];
-    this.raid.hurtPlayer = (dmg, src, dir) => this.hurt(dmg, dir, src);
+    this.raid.hurtPlayer = (dmg, src, dir) => this.hurt(dmg, dir, src); this.storm = new Storm(); this.coughT = 0;
     // the player as something raiders can shoot
     const self = this; this.target = { isPlayer: true, get alive() { return self.P.alive; }, hitTest(p0, p1) { const b = self.b, [d, s] = segSeg(p0, p1, [b.x, b.ry + 0.25, b.z], [b.x, b.ry + 1.5 - b.crouch * 0.5, b.z]); return d < 0.34 ? { part: 'body', s } : null; }, onHit(a, part, q, dir) { self.hurt(a.dmg, [dir[0], dir[2]], a.owner); }, attach: null };
     this.practice(painted); this.crews();
@@ -54,7 +55,19 @@ export class Fight {
     const busy = b.state === 'climb' || b.state === 'roll' || b.state === 'mantle' || b.state === 'slide', drawHeld = (I.fire || this.touchDraw) && !busy, aimHeld = (I.aim || drawHeld) && !busy;
     this.aimW += ((aimHeld ? 1 : 0) - this.aimW) * Math.min(1, dt * (aimHeld ? 7 : 5)); const moving = Math.hypot(b.vx, b.vz) > 0.6;
     const sh = bow.step(dt, aimHeld, drawHeld && this.aimW > 0.55, moving); if (sh) this.shot = sh;
-    return { aim: this.aimW > 0.45 };
+    // the wind leans on you out in the open, and walking into a storm is slow
+    const S = this.storm, open = !this.sheltered, [px, pz] = open ? S.push() : [0, 0]; b.vx += px * dt * 2.5; b.vz += pz * dt * 2.5;
+    return { aim: this.aimW > 0.45, slow: open ? 1 - 0.32 * Math.max(0, S.k - 0.3) / 0.7 : 1 };
+  }
+  // the storm, every frame: what it does to you, to the air, to the sound, to the raiders' eyes and ears
+  weather(dt) {
+    const b = this.b, S = this.storm, camp = this.town.camp, inside = this.town.zonesAt(b.x, b.z, 0).length > 0, lee = camp && Math.hypot(b.x - camp.x, b.z - camp.z) < 14; this.sheltered = inside || lee;
+    const W = S.update(dt, this.sheltered); if (W.hurt && this.P.alive) this.wear(W.hurt * dt);
+    S.apply(this.L, this.st, inside); SND.wind(S.k, inside, dt); this.raid.vis = S.sight; this.raid.ear = S.hearing; this.hud.storm(S); return S.k;
+  }
+  wear(dmg) { // sand in the lungs: no flinch, a cough now and then, and the edges of the world going brown
+    const P = this.P; P.hp -= dmg; P.since = 0; this.coughT -= dmg / 9; if (this.coughT <= 0) { this.coughT = 1.6; SND.cough(); this.hud.hurt(0.25, null); }
+    if (P.hp <= 0) { P.alive = false; P.deadT = 0; this.hud.dead(true, 'The storm took you. The crew will bring you back to camp.'); }
   }
   // after the camera is placed: aim the bow along the view, loose anything let go this frame, and everything else
   post(dt, cam) {
@@ -78,7 +91,7 @@ export class Fight {
     // the body, when you've fallen
     if (!P.alive) { const k = Math.min(1, P.deadT * 1.6), e = 1 - (1 - k) ** 3; this.me.bank.rotation.set(1.4 * e, 0, 0.2 * e); }
   }
-  respawn() { const b = this.b, s = this.start; Object.assign(b, { x: s.x, z: s.z, vx: 0, vz: 0, vy: 0, air: 0, state: 'move', yaw: s.yaw, face: s.yaw, pitch: 0.05 }); b.y = b.ry = this.town.ground(s.x, s.z); this.P.hp = 100; this.P.alive = true; this.P.since = 99; this.hud.dead(false); this.raid.calm(); this.me.bank.rotation.set(0, 0, 0); for (const k of ['plain', 'bodkin', 'bell']) this.bow.quiver[k] = Math.max(this.bow.quiver[k], { plain: 12, bodkin: 2, bell: 1 }[k]); }
+  respawn() { const b = this.b, s = this.start; Object.assign(b, { x: s.x, z: s.z, vx: 0, vz: 0, vy: 0, air: 0, state: 'move', yaw: s.yaw, face: s.yaw, pitch: 0.05 }); b.y = b.ry = this.town.ground(s.x, s.z); this.P.hp = 100; this.P.alive = true; this.P.since = 99; this.storm.exposure = 0; this.hud.dead(false); this.raid.calm(); this.me.bank.rotation.set(0, 0, 0); for (const k of ['plain', 'bodkin', 'bell']) this.bow.quiver[k] = Math.max(this.bow.quiver[k], { plain: 12, bodkin: 2, bell: 1 }[k]); }
   // touch: a Draw button you hold; drag it to aim; let go to loose. A little help to land on a raider.
   touchAim(dt, b, cam) { if (!this.touchDraw || !this.phone) return; let best = null; const fwd = cam.getWorldDirection(new THREE.Vector3()); for (const m of this.raid.list) { if (!m.alive) continue; m.p.hips.localToWorld(V.set(0, 1.2, 0)); const d = V.clone().sub(cam.position), L = d.length(); if (L > 60) continue; const a = Math.acos(Math.max(-1, Math.min(1, d.dot(fwd) / L))); if (a < 0.1 && (!best || a < best.a)) best = { a, d: d.normalize() }; }
     if (best) { const ty = Math.atan2(-best.d.x, -best.d.z), tp = Math.asin(best.d.y), k = Math.min(1, dt * 2.5); b.yaw += Math.atan2(Math.sin(ty - b.yaw), Math.cos(ty - b.yaw)) * k; b.pitch += (tp - b.pitch) * k * 0.6; } }

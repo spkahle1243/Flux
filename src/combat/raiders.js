@@ -41,12 +41,12 @@ class Raider {
   }
   die(dir) { this.alive = false; this.state = 'dead'; this.dead = 0; this.fall = Math.atan2(dir[0], dir[2]); const L = this.R.listener, s = SND.place(L.x, L.z, L.yaw, this.b.x, this.b.z); SND.shout('die', s.v, s.pan); if (this.rig) this.rig.aim = 0; }
   // ---- senses ----
-  sees(pl) { const b = this.b, dx = pl.x - b.x, dz = pl.z - b.z, d = Math.hypot(dx, dz); const town = this.R.town, inside = town.zonesAt(pl.x, pl.z, 0).length > 0, range = this.P.sight * (pl.crouch > 0.5 ? 0.55 : 1) * (inside ? 0.55 : 1) * (pl.state === 'climb' ? 1.2 : 1) * (this.state === 'combat' ? 1.4 : 1);
+  sees(pl) { const b = this.b, dx = pl.x - b.x, dz = pl.z - b.z, d = Math.hypot(dx, dz); const town = this.R.town, inside = town.zonesAt(pl.x, pl.z, 0).length > 0, range = this.P.sight * (pl.crouch > 0.5 ? 0.55 : 1) * (inside ? 0.55 : 1) * (pl.state === 'climb' ? 1.2 : 1) * (this.state === 'combat' ? 1.4 : 1) * (this.R.vis ?? 1); // the storm shortens every look
     if (d > range) return 0; const ang = Math.abs(wrap(Math.atan2(-dx, -dz) - this.look)); if (ang > (this.state === 'combat' || this.state === 'search' ? 1.9 : 1.05) && d > 2.5) return 0;
     const ey = b.y + 1.6, ty = pl.y + (pl.crouch > 0.5 ? 0.9 : 1.3), L = Math.hypot(dx, ty - ey, dz), hit = town.ray(b.x, ey, b.z, dx / L, (ty - ey) / L, dz / L, L - 0.4, 0.3); if (hit) return 0;
     return 1 - d / range; }
   alertTo(pl, shout) { this.seen = { x: pl.x, y: pl.y, z: pl.z, t: 0 }; if (this.state !== 'combat') { this.state = 'combat'; this.t = 0; this.cool = Math.max(this.cool, 0.8 + Math.random() * 0.6); if (shout) { const L = this.R.listener, s = SND.place(L.x, L.z, L.yaw, this.b.x, this.b.z); SND.shout('alert', s.v, s.pan); this.R.events.push({ kind: 'alert', raider: this }); for (const o of this.R.list) if (o !== this && o.alive && o.state !== 'combat' && Math.hypot(o.b.x - this.b.x, o.b.z - this.b.z) < 30) { o.aware = 1; o.alertTo(pl, false); } } } }
-  hear(n) { if (this.state === 'combat' || !this.alive) return; const d = Math.hypot(n.x - this.b.x, n.z - this.b.z); if (d > n.r) return; this.aware = Math.max(this.aware, n.src === 'player' ? 0.75 : 0.55); this.state = 'suspicious'; this.goal = { x: n.x, z: n.z }; this.t = 0; this.investigate = n.bell ? 'bell' : 'noise'; }
+  hear(n) { if (this.state === 'combat' || !this.alive) return; const d = Math.hypot(n.x - this.b.x, n.z - this.b.z); if (d > n.r * (this.R.ear ?? 1)) return; this.aware = Math.max(this.aware, n.src === 'player' ? 0.75 : 0.55); this.state = 'suspicious'; this.goal = { x: n.x, z: n.z }; this.t = 0; this.investigate = n.bell ? 'bell' : 'noise'; }
   // ---- deciding and moving ----
   update(dt, pl) {
     const b = this.b, R = this.R, town = R.town; this.t += dt; this.flinch = Math.max(0, this.flinch - dt * 2.5);

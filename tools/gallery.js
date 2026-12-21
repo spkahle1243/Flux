@@ -1,0 +1,18 @@
+// Lays parts from a kit out in a row on sand, for looking at them one by one.  ?kit=/path.kit&parts=a,b,c&tint=r,g,b
+import * as THREE from 'three/webgpu';
+import { vec4 } from 'three/tsl';
+import { loadKit } from '../engine/kit.js'; import { loadSurfaces, surfaceMaterial, L } from '../engine/surfaces.js'; import { loadVolume } from '../engine/volume.js'; import { Stage } from '../engine/stage.js'; import { skyNode } from '../engine/sky.js';
+const q = new URLSearchParams(location.search);
+(async () => {
+  const c = document.createElement('canvas'); document.body.append(c); document.body.style.cssText = 'margin:0;overflow:hidden;background:#000'; const st = await new Stage(c, 'high').init();
+  const [kit, tex] = await Promise.all([loadKit(q.get('kit') || '/assets/city.kit'), loadSurfaces('/assets/paint/', 1024)]), mat = surfaceMaterial(tex, await loadVolume(null), { rich: true });
+  const names = (q.get('parts') || '').split(',').filter(Boolean), tint = (q.get('tint') || '1.05,0.95,0.85').split(',').map(Number), gap = +(q.get('gap') || 1.5); let x = 0; const placed = [];
+  for (const n of names) { const p = kit[n]; if (!p) { console.error('no part ' + n); continue; } const w = p.max[0] - p.min[0]; x += w / 2; const g = p.lods[0].clone(); const T = new Float32Array((g.attributes.position.count) * 4); for (let i = 0; i < T.length; i += 4) T.set([...tint, 0.37], i); g.setAttribute('tint', new THREE.BufferAttribute(T, 4)); const m = new THREE.Mesh(g, mat); m.position.set(x - p.mid[0], 0, 0); m.castShadow = m.receiveShadow = true; st.scene.add(m); placed.push({ n, x, w, h: p.max[1] - p.min[1], d: p.max[2] - p.min[2] }); x += w / 2 + gap; }
+  const gr = new THREE.PlaneGeometry(800, 800, 1, 1); gr.rotateX(-Math.PI / 2); { const n = gr.attributes.position.count, A = new Uint8Array(n * 4), T = new Float32Array(n * 4), N = new Int8Array(n * 4); for (let i = 0; i < n; i++) { A.set([6, 255, 0, 128], i * 4); T.set([1, 1, 1, 0.5], i * 4); N.set([0, 127, 0, 0], i * 4); } const uv = gr.attributes.uv.array; for (let i = 0; i < uv.length; i++) uv[i] *= 160; gr.setAttribute('surf', new THREE.BufferAttribute(A, 4, true)); gr.setAttribute('tint', new THREE.BufferAttribute(T, 4)); gr.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); }
+  const gm = new THREE.Mesh(gr, mat); gm.receiveShadow = true; gm.position.y = -0.02; st.scene.add(gm);
+  st.scene.backgroundNode = vec4(skyNode(), 1); st.light(new THREE.Vector3(0.55, 0.62, 0.56), new THREE.Color(1.0, 0.9, 0.75), 3.4);
+  L.sky.value.setRGB(0.55, 0.62, 0.72); L.bounce.value.setRGB(0.62, 0.50, 0.40); L.skyI.value = 1.0; L.fogFar.value.setRGB(0.86, 0.76, 0.62); L.zenith.value.setRGB(0.32, 0.48, 0.68); L.snow.value = 0.0; L.frost.value = 0; L.lit.value = 0; L.lampI.value = 0; L.volOn.value = 0; L.cloud.value = 0.5; L.fogD.value = 0.0004; L.mistD.value = 0;
+  const mid = x / 2, Hm = Math.max(4, ...placed.map((p) => p.h)); st.span = Math.max(30, x * 0.6); Object.assign(st.sun.shadow.camera, { left: -st.span, right: st.span, top: st.span, bottom: -st.span, far: 400 }); st.sun.shadow.camera.updateProjectionMatrix(); st.follow(mid, 0, 0);
+  window.G = { st, placed, view: (px, py, pz, tx, ty, tz, fov = 45) => { st.cam.fov = fov; st.cam.position.set(px, py, pz); st.cam.lookAt(tx, ty, tz); st.cam.updateProjectionMatrix(); }, draw: async () => { st.size(innerWidth, innerHeight, 1); st.render(); await st.r.backend.device?.queue.onSubmittedWorkDone(); } };
+  const dist = Math.max(x * 0.75, Hm * 1.6); window.G.view(mid + x * 0.08, Hm * 0.55 + dist * 0.12, dist, mid, Hm * 0.4, 0, 45); window.READY = true;
+})().catch((e) => { console.error(e.stack || e); window.READY = 'failed'; });

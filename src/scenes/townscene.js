@@ -2,16 +2,17 @@
 import * as THREE from 'three/webgpu';
 import { vec4, positionWorld, output } from 'three/tsl';
 import { Town, RIVER, ICE_Y, BRIDGE, GLACIER, PLAZAS } from './town.js';
+import { STYLES } from './arch.js';
 import { buildInterior, Mesher, SIDES as SD } from './interior.js';
 import { surfaceMaterial, L, haze } from '../../engine/surfaces.js';
 import { skyNode } from '../../engine/sky.js';
-import { snowfall } from '../../engine/snowfall.js';
+import { snowfall as dust } from '../../engine/snowfall.js';
 import { fire } from '../../engine/fire.js';
 import { Person } from '../../engine/figure.js';
 import { Scatter } from '../../engine/scatter.js';
 import { hash } from '../core/math.js';
-// Limewash, faded by the years of nobody: earth, ash, old rose, moss, bone
-const WASH = [[1.02, 0.98, 0.9], [1.06, 0.97, 0.84], [0.9, 0.93, 0.95], [1.03, 0.92, 0.87], [0.92, 0.95, 0.88], [0.84, 0.86, 0.9], [1.06, 1.03, 0.97]];
+// Plaster washes, faded by sun and sand: cream, ochre, rose, terracotta, bone, dun, lime white
+const WASH = [[1.06, 1.0, 0.9], [1.12, 0.96, 0.76], [1.1, 0.9, 0.84], [1.06, 0.82, 0.7], [1.06, 1.03, 0.96], [0.96, 0.9, 0.82], [1.14, 1.12, 1.07]];
 const SURF = { paving: 5, rock: 7, ice: 10, snow: 6 };
 // a plain mesh in the kit's own vertex format, so the one painted material can draw it
 export function painted(P, Nn, UV, layer, ao, idx, tint = [1, 1, 1, 0.5]) {
@@ -50,16 +51,17 @@ function compose(S, h, k) {
     for (let i = 0; i < cnt; i++) { if (skip && r(side * 31 + i * 7 + y) < skip) continue; const a = (-Ls / 2 + 4 * (i + 0.5)) * sx, nm = typeof n === 'function' ? n(i, cnt) : n; if (!nm) continue; put(nm, nx * half + tx * a, y, nz * half + tz * a, yl, [sx, scY, scZ]); if (/^[gu]_/.test(nm)) walls.push([side, y, half + (/^u_(timber|twin|oriel)/.test(nm) ? jet : 0), (Ls / 2) * sx, y === h.y ? 4.2 : 3.2]); } };
   const walls = [];
   // ground floor and its footing
-  const gm = h.gm || { door: 'g_open', closed: 'g_plaindoor', closedSide: 'g_plain', win: ['g_window', 'g_window2'], solid: 'g_plain', arc: 'g_arcade', niche: 'g_niche', shop: 'g_shopshut' }, bay = (sd) => (i) => { const kd = h.bays[sd][i], q = r(10 + sd * 7 + i); return kd === 'door' ? gm.door : kd === 'closed' ? (sd === 0 ? gm.closed : gm.closedSide) : kd === 'arc' ? gm.arc : kd === 'niche' ? gm.niche : kd === 'shop' ? gm.shop : kd === 'win' ? (h.enter || rich || gm.always ? gm.win[Math.floor(q * gm.win.length)] : gm.solid) : gm.solid; };
+  const gm = h.gm || { door: 'g_open', closed: 'g_plaindoor', closedSide: 'g_plain', win: ['g_window', 'g_window2'], solid: 'g_plain', arc: 'g_arcade', niche: 'g_niche', shop: 'g_shopshut' }, bay = (sd) => (i) => { const kd = h.bays[sd][i], q = r(10 + sd * 7 + i); const one = (v) => (Array.isArray(v) ? v[Math.floor(q * v.length)] : v); return one(kd === 'door' ? gm.door : kd === 'closed' ? (sd === 0 ? gm.closed : gm.closedSide) : kd === 'arc' ? gm.arc : kd === 'niche' ? gm.niche : kd === 'shop' ? gm.shop : kd === 'win' ? (h.enter || rich || gm.always ? gm.win : gm.solid) : gm.solid); };
   for (let sd = 0; sd < 4; sd++) { row(sd, bay(sd), h.y, 0); row(sd, 'footing', h.y, 0); }
   for (const [qx, qz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) put('quoin', (qx * W0) / 2, h.y, (qz * D0) / 2, 0);
   // the floors above, stepping out if they are timber
   let y = h.y + 4.2, o = 0; const U = h.U;
-  for (let f = 1; f <= h.up; f++) { const last = f === h.up && h.ruin, gone = Math.floor(r(90 + f) * 4); for (let sd = 0; sd < 4; sd++) { if (last && (sd === gone || sd === (gone + 1) % 4)) continue; row(sd, sd === 0 ? (i) => (f === 1 && i === h.oriel ? 'u_oriel' : U[0]) : U[1], y, o, 1, 0); } o += jet; y += 3.2; }
+  for (let f = 1; f <= h.up; f++) { const last = f === h.up && h.ruin, gone = Math.floor(r(90 + f) * 4); for (let sd = 0; sd < 4; sd++) { if (last && (sd === gone || sd === (gone + 1) % 4)) continue; row(sd, h.ub ? (i) => h.ub(sd, i, f) : sd === 0 ? (i) => (f === 1 && i === h.oriel ? 'u_oriel' : U[0]) : U[1], y, o, 1, 0); } o += jet; y += 3.2; }
   top = y;
   if (h.ruin) { put('snowroof', 0, y - 0.9, 0, 0, [W0 / 4, 1.5, D0 / 4]); put('heap', 0, h.y, D0 / 2 + 1.2, r(7) * 6, 1.1); }
   else if (h.roofForm === 'flat') { // a flat roof behind a parapet
-    for (let sd = 0; sd < 4; sd++) row(sd, 'r_flat', y, 0); roofH = 1.4; if (!h.hatch) S.flats.push(h);
+    for (let sd = 0; sd < 4; sd++) row(sd, h.par || 'r_flat', y, 0); roofH = 1.4; if (!h.hatch) S.flats.push(h);
+    if (h.canopy && !h.hatch) { const q = h.canopy; S.add(q.n, h.x + q.lx * h.c + q.lz * h.s, y + 0.32, h.z - q.lx * h.s + q.lz * h.c, h.yaw + (q.n === 'canopy2' ? r(81) : 0), q.s, [1, 1, 1, h.tint]); }
     if (h.chimney) put('chimney', W0 * 0.25, y - 0.2, -D0 * 0.25, 0);
   } else { // the roof
     const g = h.gable, Fs = W0 + 2 * o, Ds = D0 + 2 * o, half = (g ? Fs : Ds) / 2, sz = half / 4, sy = sz * (h.ward === 'quay' ? 0.9 : 1.08), mat = h.slate ? '_s' : '', E = (i, cnt) => (h.broken && r(40 + i) < 0.55 ? 'r_broken' + mat : !h.broken && i === Math.floor(cnt / 2) && r(41) < 0.35 ? 'r_dormer' + mat : 'r_eave' + mat);
@@ -68,14 +70,11 @@ function compose(S, h, k) {
     else { row(1, E, y, o, sy, 0, sz); row(3, E, y, o, sy, 0, sz); for (const sd of [0, 2]) { const [, nz, , yl] = sides[sd]; put(h.crow ? 'r_crow' : 'r_end', 0, y, nz * (D0 / 2 + o), yl, h.crow ? [Fs / 8, (4.9 * sy) / 7.2, 1] : [Fs / 8, sy, 1]); } }
     if (h.broken) put('snowroof', 0, y - 1.2, 0, 0, [W0 / 4.4, 1.2, D0 / 4.4]);
     if (h.chimney) put('chimney', (g ? 0 : W0 * 0.22) * (r(8) < 0.5 ? -1 : 1), y + roofH * 0.9 - 0.7, g ? D0 * 0.2 : 0, 0);
-    if (h.kind === 'chapel') put('tower2', 0, y + roofH * 0.55, D0 / 2 - 2.2, 0, [0.42, 0.42, 0.42]);
     if (h.banner) put('banner', 0, h.y + 4.2 + 3.2 * Math.max(0, h.up - 1) + 1.4, D0 / 2 + o + 0.05, 0);
   }
-  // what the cold did to it
+  // what the sand did to it
   const dr = h.drift; if (dr) for (let i = 0; i < h.b; i++) if (r(50 + i) < 0.8) put('drift' + (r(51 + i) < 0.5 ? 0 : 1), (-W0 / 2 + 4 * (i + 0.5)), h.y, D0 / 2 + 0.05, 0, [1, dr, dr * 1.1]);
   if (dr > 1.5) for (const sd of [1, 3]) if (r(60 + sd) < 0.6) { const [nx, , , yl] = sides[sd]; put('drift' + (sd & 1), nx * (W0 / 2 + 0.05), h.y, 0, yl, [D0 / 4, dr * 0.8, dr]); }
-  if (h.sheath) { const sd = Math.floor(r(70) * 4), [nx, nz, Ls, yl] = sides[sd]; put('sheath' + (r(71) < 0.5 ? 0 : 1), nx * ((nx ? W0 : D0) / 2 + 0.2), h.y - 0.6, nz * ((nz ? D0 : W0) / 2 + 0.2), yl, [Ls / 4.4, 0.8 + r(72) * 0.9, 1]); }
-  if (h.ward === 'ice' && r(73) < 0.5) put('icecol' + Math.floor(r(74) * 3), (r(75) - 0.5) * W0, h.y - 1, (r(76) - 0.5) * D0, r(77) * 6, [1.1, 0.5 + r(78) * 0.5, 1.1]);
   // the inside of the shell: walls facing in, a floor at each storey, a ceiling under the roof, and under a broken roof the underside of what's left
   if (!h.enter) { const c = h.c, sn = h.s, Wm = (lx, lz) => [h.x + lx * c + lz * sn, h.z - lx * sn + lz * c], b0 = shell.P.length / 3;
     for (const [sd, wy, half, len, H] of walls) { const [nx, nz] = sides[sd], tx = Math.cos(sides[sd][3]), tz = -Math.sin(sides[sd][3]), d = half - 0.06; if (nz) shell.box(-len, wy - 0.02, nz * d - (nz > 0 ? 0.04 : 0), len, wy + H, nz * d + (nz > 0 ? 0 : 0.04), lining, nz > 0 ? 'zYy' : 'ZYy'); else shell.box(nx * d - (nx > 0 ? 0.04 : 0), wy - 0.02, -len, nx * d + (nx > 0 ? 0 : 0.04), wy + H, len, lining, nx > 0 ? 'xYy' : 'XYy'); void tx; void tz; }
@@ -92,7 +91,7 @@ function compose(S, h, k) {
   if (h.enter && h.broken && !h.ruin) { /* the interior's own ceiling has the hole and the snow */ }
   // and how it looks from a long way off
   if (h.enter) interior(S, h, k, tint);
-  if (grp >= 0) { const Ht = top - h.y + roofH, PX = h.style === 'timber' ? (h.up >= 2 ? ['house0', 6.5, 8, 15.5] : ['house2', 8, 7.5, 16.6]) : h.up >= 2 ? ['house4', 7, 12, 16] : ['house3', 6, 7, 12.4]; S.add(PX[0], h.x, h.y, h.z, h.yaw, [W0 / PX[1], Ht / PX[3], D0 / PX[2]], tint, { proxyOf: grp, far: 1 }); }
+  if (grp >= 0) { const Ht = top - h.y + roofH, w = STYLES[h.style]?.w ?? '', PX = w === '_a' ? (h.up >= 3 ? ['fhouse4', 5, 7, 14.7] : ['fhouse1', 8, 7.5, 8.3]) : w === '_m' ? ['fhouse2', 7, 12, 11.5] : h.up >= 2 ? ['fhouse0', 6.5, 8, 11.5] : ['fhouse3', 6, 7, 8.3]; S.add(PX[0], h.x, h.y, h.z, h.yaw, [W0 / PX[1], Ht / PX[3], D0 / PX[2]], tint, { proxyOf: grp, far: 1 }); }
 }
 // ---- inside: walls, floors, stairs from the plan, and what was left in the rooms ----
 const SPLIT = { pew: [0.85, 1, 1] };
@@ -146,14 +145,15 @@ export function buildValley(st, kit, tex, vol, { phone = false } = {}) {
   const t0 = performance.now(), town = new Town(5), mat = surfaceMaterial(tex, vol, { rich: st.tier.rich }), S = new Scatter(kit, mat, { near: 34, keep: 60, groupNear: phone ? 95 : 130 });
   S.shells = new Map(); S.shellAt = (x, z) => { const k = Math.floor(x / 48) + ',' + Math.floor(z / 48); if (!S.shells.has(k)) S.shells.set(k, new Mesher(null)); return S.shells.get(k); }; S.flats = []; town.houses.forEach((h, k) => compose(S, h, k));
   // landmarks
-  const c = town.cathedral, P0 = PLAZAS[0]; S.add('cathedral', c.x + Math.sin(c.yaw) * 18.5 * c.s, P0.y, c.z + Math.cos(c.yaw) * 18.5 * c.s, c.yaw, c.s);
+  const c = town.cathedral, P0 = PLAZAS[0]; S.add('temple', c.x + Math.sin(c.yaw) * 18.5 * c.s, P0.y, c.z + Math.cos(c.yaw) * 18.5 * c.s, c.yaw, c.s);
   for (const w of town.walls) S.add('terrace', w.x, w.y - 11.4, w.z, w.yaw, [1.04, 1, 1]);
   for (const tw of town.towers) S.add(tw.n, tw.x, town.ground(tw.x, tw.z) - 0.5, tw.z, hash(tw.x, tw.z) * 6, tw.s);
   const B = BRIDGE; B.spans.forEach((x, i) => { if (i !== B.broken) S.add('span', x, B.deck - 8.6, B.z, 0); }); for (const x of [B.x - 21, B.x - 7, B.x + 7, B.x + 21]) S.add('bridgepier', x, ICE_Y - 1.5, B.z, 0, [1, 1, 1]);
-  S.add('span', B.x + 1.5, ICE_Y - 7.6, B.z + 1.5, 0.18, 1, null, { rz: 0.34 }); S.add('heap', B.x - 3, ICE_Y + 0.2, B.z - 2, 1, 3); S.add('heap', B.x + 3.5, ICE_Y + 0.2, B.z + 3, 2.4, 2.4); S.add('shards', B.x - 1, ICE_Y, B.z + 6, 0.5, 2);
+  S.add('span', B.x + 1.5, ICE_Y - 7.6, B.z + 1.5, 0.18, 1, null, { rz: 0.34 }); S.add('heap', B.x - 3, ICE_Y - 0.6, B.z - 2, 1, 3); S.add('heap', B.x + 3.5, ICE_Y - 0.6, B.z + 3, 2.4, 2.4);
   { const [sx, sz] = GLACIER.snout, [hx, hz] = GLACIER.head, L2 = Math.hypot(hx - sx, hz - sz), dx = (sx - hx) / L2, dz = (sz - hz) / L2; S.add('glacier', (sx + hx) / 2, 61, (sz + hz) / 2, Math.atan2(-dz, dx), [L2 / 90, 1.05, 2.75], null, { rz: -0.37, far: 1 }); for (let i = 0; i < 9; i++) { const a = hash(i, 3) * 6.28, d = 10 + hash(i, 4) * 22; S.add('icecol' + (i % 3), sx + Math.cos(a) * d, town.ground(sx + Math.cos(a) * d, sz + Math.sin(a) * d) - 2, sz + Math.sin(a) * d, a * 3, [2.2, 0.6 + hash(i, 5), 2.2]); } }
   for (const p of town.props) S.add(p.n, p.x, p.y, p.z, p.yaw, p.s);
   for (const tr of town.trees) S.add(tr.n, tr.x, tr.y, tr.z, tr.yaw, tr.s, null, { far: Math.hypot(tr.x - 20, tr.z) > 360 ? 1 : 0 });
+  for (const q of town.bushes) S.add(q.n, q.x, q.y, q.z, q.yaw, q.s, null, { far: Math.hypot(q.x - 20, q.z) > 300 ? 1 : 0 });
   const root = new THREE.Group(); root.add(S.build()); root.add(stoops(town, mat)); root.add(locks(town, mat)); root.add(highways(town, mat));
   // the flat roofs of the battlemented towers, and the inside skin of every building you can't go into
   for (const h of S.flats) { const M = S.shellAt(h.x, h.z), b0 = M.P.length / 3, a = 2 * h.b, d = 2 * h.deep; M.box(-a + 0.05, h.top, -d + 0.05, a - 0.05, h.top + 0.32, d - 0.05, 'paving', 'Y'); for (let i = b0; i < M.P.length / 3; i++) { const lx = M.P[i * 3], lz = M.P[i * 3 + 2], ax = M.N[i * 3], az = M.N[i * 3 + 2]; M.P[i * 3] = h.x + lx * h.c + lz * h.s; M.P[i * 3 + 2] = h.z - lx * h.s + lz * h.c; M.N[i * 3] = ax * h.c + az * h.s; M.N[i * 3 + 2] = -ax * h.s + az * h.c; } }
@@ -164,13 +164,13 @@ export function buildValley(st, kit, tex, vol, { phone = false } = {}) {
   // the people at the fire
   const camp = town.camp, f = fire(camp.x, camp.y + 0.05, camp.z); root.add(f);
   const crew = town.crew.map((q) => { const p = new Person(kit, mat, q.row); p.g.position.set(q.x, town.ground(q.x, q.z), q.z); p.g.rotation.y = q.yaw; if (q.pose === 'sit') { p.hips.position.y = -0.42; p.lL.rotation.x = p.lR.rotation.x = 1.45; p.kL.rotation.x = p.kR.rotation.x = -1.5; p.aL.rotation.x = p.aR.rotation.x = -0.5; p.fL.rotation.x = p.fR.rotation.x = 0.9; p.head.rotation.x = 0.25; } else if (q.pose === 'watch') { p.aR.rotation.x = -0.4; p.fR.rotation.x = 1.2; p.head.rotation.y = 0.5; } root.add(p.g); return p; });
-  root.add(snowfall(phone ? 1600 : 5000));
+  root.add(dust(phone ? 1600 : 5000));
   st.scene.add(root); st.scene.fogNode = vec4(haze(positionWorld, output.rgb), output.a); st.scene.backgroundNode = vec4(skyNode(), 1);
-  // the mood: a cold afternoon, nobody home
-  st.light(new THREE.Vector3(0.48, 0.30, 0.82), new THREE.Color(1.0, 0.87, 0.70), 2.9); st.cam.far = 5200; st.cam.updateProjectionMatrix(); st.span = 64;
+  // the mood: a hot afternoon going gold, nobody home
+  st.light(new THREE.Vector3(0.50, 0.46, 0.73), new THREE.Color(1.0, 0.85, 0.62), 4.0); st.cam.far = 5200; st.cam.updateProjectionMatrix(); st.span = 64;
   Object.assign(st.sun.shadow.camera, { left: -64, right: 64, top: 64, bottom: -64, far: 260 }); st.sun.shadow.camera.updateProjectionMatrix();
-  L.sky.value.setRGB(0.50, 0.60, 0.72); L.bounce.value.setRGB(0.40, 0.42, 0.46); L.skyI.value = 1.05; L.fogNear.value.setRGB(0.36, 0.42, 0.48); L.fogFar.value.setRGB(0.66, 0.71, 0.76); L.zenith.value.setRGB(0.36, 0.45, 0.56); L.fogSun.value.setRGB(1.0, 0.86, 0.68); L.fogD.value = 0.00055; L.mistY.value = -2; L.mistD.value = 0.0022;
-  L.lit.value = 0.0; L.lampI.value = 0.0; L.glow.value = 1; L.snow.value = 1.35; L.frost.value = 0.65; L.sat.value = 0.72; L.volOn.value = 0; L.cloud.value = 0.5;
-  st.G.sat.value = 0.80; st.G.con.value = 1.10; st.G.shadow.value.setRGB(0.86, 0.95, 1.10); st.G.light.value.setRGB(1.03, 1.0, 0.95); st.G.exp.value = 1.0; st.G.vig.value = 0.36;
+  L.sky.value.setRGB(0.46, 0.58, 0.78); L.bounce.value.setRGB(0.62, 0.46, 0.32); L.skyI.value = 0.92; L.fogNear.value.setRGB(0.46, 0.42, 0.40); L.fogFar.value.setRGB(0.84, 0.74, 0.62); L.zenith.value.setRGB(0.16, 0.34, 0.66); L.fogSun.value.setRGB(1.3, 1.0, 0.66); L.fogD.value = 0.00026; L.mistY.value = -2; L.mistD.value = 0.0007;
+  L.lit.value = 0.0; L.lampI.value = 0.0; L.glow.value = 1; L.snow.value = 0.4; L.frost.value = 0.0; L.sat.value = 0.9; L.volOn.value = 0; L.cloud.value = 0.5;
+  st.G.sat.value = 1.0; st.G.con.value = 1.12; st.G.shadow.value.setRGB(0.92, 0.93, 1.06); st.G.light.value.setRGB(1.05, 1.0, 0.92); st.G.exp.value = 1.0; st.G.vig.value = 0.36;
   return { town, S, root, fire: f, crew, mat, ms: Math.round(performance.now() - t0) };
 }

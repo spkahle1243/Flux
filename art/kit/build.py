@@ -106,10 +106,12 @@ class Kit:
         s.panel(x0, cx - r, z0, z1, y, mat, step, off); s.panel(cx + r, x1, z0, z1, y, mat, step, off); n = 12 if not s.lod else 6; pt = pt or (lambda a, rr: (cx + math.cos(a) * rr, zs + math.sin(a) * rr))
         s.grid(lambda u, v: (lambda p: (p[0], y, p[1] + (z1 - p[1]) * v))(pt(pi * (1 - u), r)), n, 2, mat, off=off)
     def snowcap(s, x0, x1, y0, y1, z, h=.12):
+        h *= .5  # blown sand on the ledges, thinner than the snow was
         if s.lod: s.block((x0 + x1) / 2, (y0 + y1) / 2, z, x1 - x0, y1 - y0, h * .7, 'snow', bev=0, jit=0); return
         sd = s.r.random() * 99; n = max(3, int((x1 - x0) / .28)); f = lambda u: (max(0, 1 - (2 * u - 1) ** 6)) ** .5
         s.grid(lambda u, v: (x0 + (x1 - x0) * u + (0), y0 + (y1 - y0) * v - (.04 if v < .01 else 0), z + h * f(u) * f(v) * (.55 + .9 * mn.noise(Vector((x0 + u * (x1 - x0), sd, v))) ** 2 + .35 * mn.noise(Vector((u * 5, sd, v * 2)))) - (.03 if f(u) * f(v) < .05 else 0)), n, 4, 'snow', uv=lambda u, v: (x0 + (x1 - x0) * u, (y1 - y0) * v))
     def icicles(s, x0, x1, y, z, n, L=.5):
+        return  # a desert now: nothing hangs from the eaves
         for i in range(n if not s.lod else 0): l = L * s.r.uniform(.25, 1) ** 1.3; s.lathe([(.045 * l / L + .02, .02), (.032 * l / L + .008, -l * .35), (.0, -l)], 5, 'ice', s.r.uniform(x0, x1), y + s.r.uniform(-.03, .03), z)
     def mesh(s, me_or_bm, mat, smooth=True, rnd=None, uvscale=None):
         s.flush(me_or_bm, mat, rnd=rnd, smooth=smooth)
