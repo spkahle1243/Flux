@@ -6,7 +6,7 @@ import * as SND from './sound.js';
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0);
 const UA = 0.325, FA = 0.31, HAND = new THREE.Vector3(0, -0.32, -0.02);
 // put the arm group so its elbow and hand reach target (both in the parent's frame), bending toward pole
-function reach(arm, fore, sh, target, pole, w) {
+export function reach(arm, fore, sh, target, pole, w) {
   const d = v1.copy(target).sub(sh), L = Math.min(d.length(), UA + FA - 0.002); d.normalize();
   const a = Math.acos(Math.max(-1, Math.min(1, (UA * UA + L * L - FA * FA) / (2 * UA * L)))), side = v2.copy(pole).sub(sh); side.sub(v3.copy(d).multiplyScalar(side.dot(d))).normalize();
   const upper = v3.copy(d).multiplyScalar(Math.cos(a)).add(side.multiplyScalar(Math.sin(a))).normalize(), elbow = upper.clone().multiplyScalar(UA).add(sh), fdir = v2.copy(sh).add(d.multiplyScalar(L)).sub(elbow).normalize();

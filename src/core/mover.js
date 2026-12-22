@@ -50,7 +50,7 @@ export class Mover {
     else if (b.state === 'slide') { const s0 = this.speed, f = Math.atan2(b.vx, b.vz); let n = f; if (want > 0.1) n = f + Math.max(-1.8 * dt, Math.min(1.8 * dt, wrap(Math.atan2(dx, dz) - f))); const gA = w.ground(b.x + Math.sin(f) * 0.5, b.z + Math.cos(f) * 0.5, b.y + 0.5), slope = (b.y - gA) / 0.5; const s = Math.max(0, s0 - (M.slideFriction - slope * 9) * dt); b.vx = Math.sin(n) * s; b.vz = Math.cos(n) * s; b.face += wrap(Math.atan2(-b.vx, -b.vz) - b.face) * Math.min(1, dt * 10);
       if (s < M.slideMin || b.t > M.slideMax + Math.max(0, slope) * 1.5) { b.state = 'move'; b.t = 0; b.wantC = !this.clear(b.x, b.y, b.z) || want < 0.1; } }
     else { // ordinary running about
-      const cr = b.wantC && !b.air, top = (i.aim ? Math.min(cr ? M.crouch : 2.4, 2.4) : cr ? M.crouch : i.run ? M.sprint : want < 0.6 ? M.walk + (M.jog - M.walk) * Math.max(0, (want - 0.2) / 0.4) : M.jog) * (want > 0.12 ? 1 : 0) * (b.land > 0.6 ? 0.35 : 1);
+      const cr = b.wantC && !b.air, top = (i.top != null ? i.top : i.aim ? Math.min(cr ? M.crouch : 2.4, 2.4) : cr ? M.crouch : i.run ? M.sprint : want < 0.6 ? M.walk + (M.jog - M.walk) * Math.max(0, (want - 0.2) / 0.4) : M.jog) * (want > 0.12 ? 1 : 0) * (b.land > 0.6 ? 0.35 : 1);
       // uphill is slower, downhill a little quicker
       const gA = w.ground(b.x + dx * 0.6, b.z + dz * 0.6, b.y + 0.6), slope = (gA - b.y) / 0.6, ts = top * Math.max(0.7, Math.min(1.08, 1 - slope * 0.4)), s = this.speed;
       if (b.air) { // a little air control, never faster than you were going

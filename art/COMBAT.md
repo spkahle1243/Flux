@@ -85,3 +85,27 @@ The top of the screen shows the clock: "Storm in 3:12", then "Storm coming", the
 - **Clubs** are held by the thin end, the thick capped end coming out past the thumb, forward and up (`GRIP` in `raiders.js`). They go back over the shoulder on the wind-up and straight out on the hit.
 - **When a raider dies**, the club, or the bow if it was raised, drops, falls and lies flat on whatever slope is there. A slung bow stays on the back. The body falls the way the arrow was going and lies along the ground. All of it is cleared when the crew comes back.
 - `node tools/weapontest.mjs` checks which way the clubs point and that nothing is left in the air.
+
+## The fight, second pass
+
+**One set of rules.** `moves.js` holds every blow as two poses (wound up, struck) and three times (wind-up, strike, recovery), with reach, arc, lunge, damage and how hard it staggers. The hero and the raiders use the same table. Light blows (gold mark) can be guarded, or turned aside by pressing guard within 0.2 s of the hit; heavy ones (red mark) break a guard and have to be rolled.
+
+**Your blade** (`blade.js`). F: a three-cut combination that steps toward whoever you face; hold the first for a heavy blow. G: guard, with a meter. A parry staggers; staggered raiders take half as much again, and a heavy or finishing cut nearly double that. F close to someone who hasn't noticed you takes them down quietly. A timed guard also turns arrows.
+
+**Who they are** (`raiders.js`, ROLES and KIT)
+
+| | Fights by | Answer |
+|---|---|---|
+| Brute | swings, slams, charges; the charge stuns him if he hits a wall, and hurts his friends | roll, head shots, bodkins |
+| Shield | advances behind it, bashes, cuts | flank, legs, bodkins, heavy cuts, parry |
+| Spear | keeps you at three metres, thrusts, sweeps, lunges | get inside, parry |
+| Runner | weaves, darts in and out, rolls, goes for your back | parry, wait for the pounce |
+| Archer | moves between spots with a view of you, ducks behind low cover, quick pairs or one long shot | close in, shoot when up |
+
+**The crew** (`director.js`). Turns to attack are handed out (1, 2 for three or more fighters, one more on a Press order), with a gap between them, and later when you can't see the attacker. The nearest three make an inner ring, the rest wait outside; each is pushed away from its neighbours so they spread round you. Between turns every raider is doing one of ten bits of footwork (`choose`, `footwork`), weighted by role and temper. A captain calls Press, Flank, Volley or Hold. The crew counts your parries, blocks and rolls and shifts toward delayed blows, heavies and sweeps. Archers won't shoot through friends.
+
+**Rivals: the ground for them** (`foes.js`). Every raider has a temper, a voice and perhaps a trait; captains have names, a pennant, strengths and a weakness. Traits change what happens (bad knee, glass jaw, hothead, bell-shy, slow guard; thick hide, quick feet, bronze cap, iron nerve, drillmaster, relentless) and show on their name plate once you've seen them at work. Fear builds from wounds, dead friends and dead captains; past their nerve they run. A captain who gets away comes back having learned from what hurt them. A nobody who puts you down gets a name, and the crew if it has no leader. Kept in localStorage under `flux.foes`. Still to come: ranks above crew, rivalries between captains, territory, recruiting.
+
+**Sound** (`synth.js`, `foley.js`, `sound.js`). Nothing is a recording. Each sound is built from what makes it: a damped plucked string and limb slap for the bow, ringing modes for wood, bronze and steel, torn air for swings, grains for sand, a glottal pulse through moving formants for voices (five raiders' throats and yours). Three variants each, never the same twice running, pitched slightly at random, dulled by distance, with the street or room answering. A worker renders them so none costs a frame.
+
+**Checks**: `node tools/combattest.mjs 45` (crew fights against scripted players, measured), `movesheet.mjs` and `bladesheet.mjs` (photographs of every pose), `soundcheck.mjs [--wav dir]` (renders and measures each sound), `soundplay.mjs` (listens at the mixer during a fight).

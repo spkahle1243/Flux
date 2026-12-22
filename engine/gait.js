@@ -71,8 +71,8 @@ export class Gait {
     // an archer stands side-on to the target: the body turns, the feet turn back toward where they're walking
     const mov = ss(0.2, 1.5, s), aY = -1.15 * aim * (1 - 0.45 * mov); this.aimYaw = (this.aimYaw || 0) + (aY - (this.aimYaw || 0)) * Math.min(1, dt * 10); hipYaw += this.aimYaw;
     p.hips.position.y = hipY - spinY; p.hips.rotation.set(hipX, hipYaw, hipZ);
-    const sd = (this.side || 0) * a, ab = Math.sin(this.ph) * sd * 0.55; const ly = -this.aimYaw * (0.4 + 0.5 * mov); p.lL.rotation.set(tL * (1 - Math.abs(this.side || 0) * 0.55), ly, -0.03 - 0.04 * still - ab); p.lR.rotation.set(tR * (1 - Math.abs(this.side || 0) * 0.55), ly, 0.03 + 0.04 * still - ab); p.kL.rotation.x = Math.min(0, kL); p.kR.rotation.x = Math.min(0, kR);
-    p.aL.rotation.set(aL, 0, zL); p.aR.rotation.set(aR, 0, zR); p.fL.rotation.x = eL; p.fR.rotation.x = eR;
+    const sd = (this.side || 0) * a, ab = Math.sin(this.ph) * sd * 0.55; const ly = -this.aimYaw * (0.4 + 0.5 * mov); p.lL.rotation.set(tL * (1 - Math.abs(this.side || 0) * 0.55), ly, -0.03 - 0.04 * still - ab); p.lR.rotation.set(tR * (1 - Math.abs(this.side || 0) * 0.55), ly, 0.03 + 0.04 * still - ab); p.kL.rotation.set(Math.min(0, kL), 0, 0); p.kR.rotation.set(Math.min(0, kR), 0, 0); // all three axes: climbing turns them freely, and a leftover twist used to leave a leg bent out for good
+    p.aL.rotation.set(aL, 0, zL); p.aR.rotation.set(aR, 0, zR); p.fL.rotation.set(eL, 0, 0); p.fR.rotation.set(eR, 0, 0);
     p.head.rotation.set(b.state === 'climb' ? 0.35 : cl(pitch * 0.45 + lean * 0.8 - hipX * 0.8, -0.5, 0.6), b.state === 'climb' ? 0 : hy - hipYaw * 0.8, -bank * 0.6);
     return { bob: hipY + spinY * 0, lean, bank, drop };
   }

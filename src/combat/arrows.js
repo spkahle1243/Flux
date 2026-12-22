@@ -44,7 +44,7 @@ export class Arrows {
       else if (a.hitWorld && t1 >= a.T - 1e-6) done = { kind: 'world', p: a.end.p };
       else if (!a.hitWorld && t1 >= 4) done = { kind: 'lost' };
       // a near miss whistles past your ear
-      if (!done && listener && a.owner !== 'player' && !a.whizzed.has('p')) { const [d] = segSeg(p0, p1, [listener.x, listener.y + 1.5, listener.z], [listener.x, listener.y + 1.5, listener.z]); if (d < 3) { a.whizzed.add('p'); const s = SND.place(listener.x, listener.z, listener.yaw, p1[0], p1[2]); SND.whiz(1, s.pan); } }
+      if (!done && listener && a.owner !== 'player' && !a.whizzed.has('p')) { const [d] = segSeg(p0, p1, [listener.x, listener.y + 1.5, listener.z], [listener.x, listener.y + 1.5, listener.z]); if (d < 3) { a.whizzed.add('p'); const s = SND.place(listener.x, listener.z, listener.yaw, p1[0], p1[2]); SND.whiz(1 - d * 0.22, s.pan); } }
       const m = a.m, d = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], L = Math.hypot(...d);
       if (L > 1e-5) { V.set(d[0] / L, d[1] / L, d[2] / L); m.quaternion.setFromUnitVectors(FWD, V); } m.position.set(...p1);
       const tr = m.getObjectByName('trail'); tr.scale.set(1, 1, Math.min(6, Math.max(0.01, L * 3)));
@@ -59,7 +59,7 @@ export class Arrows {
     V.set(0, 0, -1).applyQuaternion(m.quaternion); const sink = (done.kind === 'body' ? 0.14 : 0.2) - 0.785; m.position.set(p[0] + V.x * sink, p[1] + V.y * sink, p[2] + V.z * sink); // the model's origin is the nock
     const keep = Math.random() < ty.keep && a.owner === 'player', st = { m, type: a.type, keep, on: null, t: 0 };
     if (done.kind === 'body') { const host = done.tg.attach ? done.tg.attach(m, done.part) : null; if (host) st.on = host; }
-    else { const g = this.town.terrain(p[0], p[2]); SND.impact(p[1] - g < 0.25 ? 'snow' : 'wood', s.v, s.pan); }
+    else { const g = this.town.terrain(p[0], p[2]); SND.impact(p[1] - g < 0.25 ? 'sand' : 'clay', s.v, s.pan, s.d); }
     if (ty.bell && done.kind !== 'body') { SND.bell(s.v, s.pan); }
     this.noises.push({ x: p[0], y: p[1], z: p[2], r: ty.noise, t: 0, src: a.owner, bell: !!ty.bell });
     this.stuck.push(st);
