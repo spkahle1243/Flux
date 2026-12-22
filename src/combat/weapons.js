@@ -2,7 +2,8 @@
 // business end furthest away, and its edge faces -z.
 import * as THREE from 'three/webgpu';
 import { attribute, mix, float } from 'three/tsl';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+// join plain (unindexed) pieces into one shape
+const join = (L) => { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['mt', 1]]) { const a = new Float32Array(L.reduce((s, q) => s + q.attributes.position.count * n, 0)); let o = 0; for (const q of L) { a.set(q.attributes[k].array, o); o += q.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, n)); } return g; };
 // one material for all of them: colour and how metallic each bit is are painted into the shape, so a weapon is a single draw
 const C = { wood: [0x7a5a3c, 0], dark: [0x4a3424, 0], iron: [0xa09a92, 1], black: [0x4a4440, 0.8], bronze: [0xb07a3c, 0.9], hide: [0x9c6b42, 0], red: [0x9c3424, 0], wrap: [0x5b3a28, 0] };
 let MAT = null; const mat = () => { if (!MAT) { MAT = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }); MAT.colorNode = attribute('color', 'vec3'); MAT.metalnessNode = attribute('mt', 'float').mul(0.35); MAT.emissiveNode = attribute('color', 'vec3').mul(mix(float(0.2), float(0.3), attribute('mt', 'float'))); // the sky's light on them, which this material doesn't gather by itself
@@ -25,7 +26,7 @@ const BUILD = {
   helm() { const m = mats(), g = []; part(g, new THREE.SphereGeometry(0.158, 14, 7, 0, Math.PI * 2, 0, 1.45), m.bronze, 0, 0.27, 0.015); part(g, new THREE.TorusGeometry(0.157, 0.014, 5, 18), m.black, 0, 0.29, 0.015, Math.PI / 2); part(g, new THREE.ConeGeometry(0.03, 0.09, 6), m.bronze, 0, 0.46, 0.015); return g; },
 };
 const cache = {};
-export const WEAPONS = Object.fromEntries(Object.keys(BUILD).map((k) => [k, () => { const m = new THREE.Mesh(cache[k] ||= mergeGeometries(BUILD[k]()), mat()); m.castShadow = true; return m; }]));
+export const WEAPONS = Object.fromEntries(Object.keys(BUILD).map((k) => [k, () => { const m = new THREE.Mesh(cache[k] ||= join(BUILD[k]()), mat()); m.castShadow = true; return m; }]));
 export const TIP = { club: 0.84, sword: 0.66, knife: 0.33, spear: 1.62, edge: 0.62 };
 // the streak a weapon leaves as it swings: a ribbon through where its edge has just been
 const N = 9; export class Trails { constructor(scene, n = 5) { this.m = new THREE.MeshBasicNodeMaterial({ color: 0xf4e6c8, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }); this.list = Array.from({ length: n }, () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); const ix = []; for (let i = 0; i < N - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(ix); const m = new THREE.Mesh(g, this.m); m.frustumCulled = false; m.visible = false; scene.add(m); return { m, who: null, pts: [], t: 0 }; }); }
