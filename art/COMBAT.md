@@ -79,3 +79,9 @@ The top of the screen shows the clock: "Storm in 3:12", then "Storm coming", the
 **Exposure.** Out in the open, exposure fills (about 40 s in a full storm). Under a roof, or within 14 m of the camp fire, it empties in about 14 s. While the bar is full you lose 9 hp a second, cough, and the edges of the view go brown. If the storm kills you, the crew brings you back to camp.
 
 **K** calls the storm now, for trying it out. The code is in `src/combat/storm.js`, the wind in `sound.js` (`wind`, `cough`) and the clock in `hud.js` (`storm`). `node tools/stormtest.mjs` runs it through.
+
+## Hands, and what falls out of them
+
+- **Clubs** are held by the thin end, the thick capped end coming out past the thumb, forward and up (`GRIP` in `raiders.js`). They go back over the shoulder on the wind-up and straight out on the hit.
+- **When a raider dies**, the club, or the bow if it was raised, drops, falls and lies flat on whatever slope is there. A slung bow stays on the back. The body falls the way the arrow was going and lies along the ground. All of it is cleared when the crew comes back.
+- `node tools/weapontest.mjs` checks which way the clubs point and that nothing is left in the air.

@@ -14,6 +14,9 @@ export const ROLES = {
   archer: { hp: 100, armor: 0, row: 4, sight: 42, speed: 0.75, draw: 1.15, cool: [1.6, 2.8], range: [11, 30] },
   brute:  { hp: 160, armor: 0.5, row: 5, sight: 34, speed: 1, wind: 0.5, reach: 2.3, cool: [1.1, 1.8] },
 };
+// How a club sits in the fist: the thick end comes out past the thumb, forward and up, never down past the little finger. In the
+// forearm's frame -y is the hand and -z is forward; the club's own thick end is at -y.
+const GRIP = 1.95;
 class Raider {
   constructor(R, role, x, z, home) {
     const town = R.town, P = ROLES[role]; this.R = R; this.role = role; this.P = P; this.hp = P.hp; this.alive = true; this.home = home;
@@ -22,7 +25,7 @@ class Raider {
     this.state = 'idle'; this.aware = 0; this.t = 0; this.think = Math.random() * 0.2; this.seen = null; this.lost = 0; this.goal = null; this.cool = 1 + Math.random(); this.act = null; this.stuck = 0; this.detour = 0; this.detDir = 0; this.lastPos = [x, z]; this.flinch = 0; this.look = this.b.face; this.dead = 0;
     if (role === 'archer') { this.rig = new BowRig(this.p, R.parts, R.mat, R.scene); this.aimDir = new THREE.Vector3(0, 0, -1); }
     else { // a club: a length of timber with an iron cap
-      const g = new THREE.CylinderGeometry(0.03, 0.05, 0.85, 6); g.translate(0, -0.42, 0); this.club = new THREE.Mesh(g, R.clubMat); this.club.castShadow = true; this.p.fR.add(this.club); this.club.position.set(0, -0.31, -0.03); this.club.rotation.set(-1.45, 0, 0); }
+      const g = new THREE.CylinderGeometry(0.024, 0.055, 0.95, 8); g.translate(0, -0.36, 0); this.club = new THREE.Mesh(g, R.clubMat); this.club.castShadow = true; this.p.fR.add(this.club); this.club.position.set(0, -0.32, -0.02); this.club.rotation.set(GRIP, 0, 0); const cap = new THREE.Mesh(R.capGeo, R.capMat); cap.castShadow = true; this.club.add(cap); }
   }
   get pos() { return this.b; }
   // ---- being shot ----
@@ -39,7 +42,13 @@ class Raider {
     if (a.owner === 'player') { this.aware = 1; this.alertTo(this.R.player, true); }
     if (this.hp <= 0) this.die(dir); else if (part !== 'head') SND.shout('hurt', s.v, s.pan);
   }
-  die(dir) { this.alive = false; this.state = 'dead'; this.dead = 0; this.fall = Math.atan2(dir[0], dir[2]); const L = this.R.listener, s = SND.place(L.x, L.z, L.yaw, this.b.x, this.b.z); SND.shout('die', s.v, s.pan); if (this.rig) this.rig.aim = 0; }
+  die(dir) { this.alive = false; this.state = 'dead'; this.dead = 0; this.fall = Math.atan2(dir[0], dir[2]); const L = this.R.listener, s = SND.place(L.x, L.z, L.yaw, this.b.x, this.b.z); SND.shout('die', s.v, s.pan); this.drop(dir); }
+  // what was in the hands falls out of them; a bow slung on the back stays there
+  drop(dir) {
+    const R = this.R, k = [dir[0], dir[2]], l = Math.hypot(...k) || 1; k[0] /= l; k[1] /= l; const fling = (m, len, up) => { R.scene.attach(m); R.dropped.push({ m, len, v: [k[0] * (0.8 + Math.random()), up, k[1] * (0.8 + Math.random())], w: (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3), rest: false, host: this }); };
+    if (this.club) fling(this.club, 0.4, 1.4);
+    if (this.rig) { const g = this.rig; g.arrow.visible = false; g.bow.updateMatrixWorld(true); if (g.aim > 0.3) { g.draw = 0; const t1 = g.bow.localToWorld(new THREE.Vector3(0, 0.735, 0.122)), t2 = g.bow.localToWorld(new THREE.Vector3(0, -0.735, 0.122)), mid = t1.clone().add(t2).multiplyScalar(0.5); g.seg(g.s1, t1, mid); g.seg(g.s2, t2, mid); } for (const s of [g.s1, g.s2]) g.bow.attach(s); if (g.aim > 0.3) fling(g.bow, 0.6, 1.0); else this.p.hips.attach(g.bow); }
+  }
   // ---- senses ----
   sees(pl) { const b = this.b, dx = pl.x - b.x, dz = pl.z - b.z, d = Math.hypot(dx, dz); const town = this.R.town, inside = town.zonesAt(pl.x, pl.z, 0).length > 0, range = this.P.sight * (pl.crouch > 0.5 ? 0.55 : 1) * (inside ? 0.55 : 1) * (pl.state === 'climb' ? 1.2 : 1) * (this.state === 'combat' ? 1.4 : 1) * (this.R.vis ?? 1); // the storm shortens every look
     if (d > range) return 0; const ang = Math.abs(wrap(Math.atan2(-dx, -dz) - this.look)); if (ang > (this.state === 'combat' || this.state === 'search' ? 1.9 : 1.05) && d > 2.5) return 0;
@@ -50,7 +59,12 @@ class Raider {
   // ---- deciding and moving ----
   update(dt, pl) {
     const b = this.b, R = this.R, town = R.town; this.t += dt; this.flinch = Math.max(0, this.flinch - dt * 2.5);
-    if (!this.alive) { this.dead = Math.min(1, this.dead + dt * 1.8); const e = 1 - (1 - this.dead) ** 3; this.p.bank.rotation.set(-Math.cos(this.fall - b.face) * 1.45 * e, 0, Math.sin(this.fall - b.face) * 1.45 * e); this.p.hips.position.y = -0.1 * e; return; }
+    if (!this.alive) { if (this.dead >= 1) return; this.dead = Math.min(1, this.dead + dt * 1.8); const e = 1 - (1 - this.dead) ** 3, p = this.p, sx = Math.sin(this.fall), sz = Math.cos(this.fall), g0 = town.ground(b.x, b.z, b.y + 0.4), rise = Math.max(...[0.45, 0.8, 1.15, 1.5, 1.8].map((d) => (town.ground(b.x + sx * d, b.z + sz * d, b.y + 0.9) - g0) / d)); // the highest ground under the body carries it
+      // lie along the ground as it slopes, not flat in the air over it
+      const a = (Math.PI / 2 - Math.atan(Math.max(-0.8, Math.min(0.8, rise)))) * e; p.bank.quaternion.setFromAxisAngle(V.set(Math.cos(this.fall - b.face), 0, -Math.sin(this.fall - b.face)), a); p.hips.position.multiplyScalar(1 - Math.min(1, dt * 7)); // over, the way the arrow was going
+      p.g.position.y = b.ry + (g0 + 0.18 - b.ry) * e;
+      if (!this.limp) this.limp = [[p.hips, 0, 0, 0], [p.spin, 0, 0, 0], [p.aL, 0, 0, -0.8], [p.aR, 0, 0, 0.55], [p.fL, 0.05, 0, -0.3], [p.fR, 0.05, 0, 0.5], [p.lL, 0.1, 0, -0.12], [p.lR, -0.05, 0, 0.16], [p.kL, -0.35, 0, 0], [p.kR, -0.1, 0, 0]].map(([m, x, y, z]) => [m, new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z))]);
+      for (const [m, q] of this.limp) m.quaternion.slerp(q, Math.min(1, dt * 7)); return; }
     const far = Math.hypot(pl.x - b.x, pl.z - b.z);
     // perception, a few times a second
     this.think -= dt; if (this.think <= 0) { this.think = 0.12; const v = pl.alive ? this.sees(pl) : 0;
@@ -86,7 +100,7 @@ class Raider {
     const lookYaw = faceTo ?? b.face;
     this.gait.update(dt, b, lookYaw, 0, this.rig ? this.rig.aim : 0);
     this.p.g.position.set(b.x, b.ry, b.z); this.p.g.rotation.y = b.face;
-    if (this.role === 'brute' && this.act) { const k = this.act.kind === 'wind' ? Math.min(1, this.act.t / this.P.wind) : 1 - Math.min(1, this.act.t / 0.25); this.p.aR.rotation.set(-0.4 + 3.2 * k, 0, 0.35); this.p.fR.rotation.x = 0.5 + 0.6 * k; this.p.hips.rotation.y += 0.4 * k; }
+    if (this.role === 'brute' && this.act) { const wind = this.act.kind === 'wind', k = wind ? Math.min(1, this.act.t / this.P.wind) : 1 - Math.min(1, this.act.t / 0.2), rec = wind ? 0 : Math.max(0, (this.act.t - 0.3) / 0.25); this.p.aR.rotation.set((0.55 + 2.2 * k) * (1 - rec * 0.7), 0, 0.3); this.p.fR.rotation.x = 0.35 + 0.75 * k; this.club.rotation.x = wind ? GRIP : GRIP - 1.15 * (1 - k) * (1 - rec); this.p.hips.rotation.y += 0.4 * k; }
     if (this.rig) { const tgt = this.R.player, dx = tgt.x - b.x, dz = tgt.z - b.z, dd = Math.hypot(dx, dz) + 1e-6; this.aimDir.set(-Math.sin(b.face), 0.04 + (tgt.y - b.y) / dd * 0.6, -Math.cos(b.face)).normalize(); this.rig.update(this.aimDir, true); }
   }
   strafe() { if (!this.sd || this.t > this.sdT) { this.sd = Math.random() < 0.5 ? 1 : -1; this.sdT = this.t + 1.5 + Math.random() * 2; } return this.sd; }
@@ -100,12 +114,20 @@ class Raider {
   }
 }
 export class Raiders {
-  constructor(scene, parts, mat, town, arrows) { this.scene = scene; this.parts = parts; this.mat = mat; this.town = town; this.arrows = arrows; this.list = []; this.events = []; this.groups = []; this.clubMat = new THREE.MeshStandardNodeMaterial({ color: 0x3a2e24, roughness: 0.9 }); this.listener = { x: 0, z: 0, yaw: 0 }; this.player = null; }
+  constructor(scene, parts, mat, town, arrows) { this.scene = scene; this.parts = parts; this.mat = mat; this.town = town; this.arrows = arrows; this.list = []; this.events = []; this.groups = []; this.dropped = []; this.clubMat = new THREE.MeshStandardNodeMaterial({ color: 0x7a5a3c, roughness: 0.9 }); this.capMat = new THREE.MeshStandardNodeMaterial({ color: 0x4a4440, roughness: 0.55, metalness: 0.6 }); this.capGeo = new THREE.CylinderGeometry(0.052, 0.062, 0.2, 8); this.capGeo.translate(0, -0.74, 0); this.listener = { x: 0, z: 0, yaw: 0 }; this.player = null; }
   // a crew of n around a square: archers to the back, brutes to the front
   crew(name, x, z, roles) { const g = { name, x, z, roles, list: [], gone: 0 }; this.groups.push(g); this.spawn(g); return g; }
   spawn(g) { for (const m of g.list) this.remove(m); g.list = []; let i = 0; for (const role of g.roles) { let px = g.x, pz = g.z; for (let t = 0; t < 30; t++) { const a = i * 2.4 + t * 0.7, r = 2 + t * 0.35 + (role === 'archer' ? 3 : 0); px = g.x + Math.cos(a) * r; pz = g.z + Math.sin(a) * r; if (!this.town.blockedAt(px, pz, this.town.ground(px, pz), 0.5) && !this.town.zonesAt(px, pz, 0.5).length) break; } const m = new Raider(this, role, px, pz, { x: g.x, z: g.z }); g.list.push(m); this.list.push(m); i++; } g.gone = 0; }
-  remove(m) { this.scene.remove(m.p.g); if (m.rig) { m.rig.visible = false; this.scene.remove(m.rig.bow, m.rig.arrow, m.rig.s1, m.rig.s2); } this.arrows.clearOn(m.p.head); this.arrows.clearOn(m.p.hips); this.arrows.clearOn(m.p.lL); this.list.splice(this.list.indexOf(m), 1); }
-  update(dt, pl) {
+  remove(m) { this.scene.remove(m.p.g); this.dropped = this.dropped.filter((q) => q.host !== m); if (m.club) m.club.removeFromParent(); if (m.rig) for (const q of [m.rig.bow, m.rig.arrow, m.rig.s1, m.rig.s2]) q.removeFromParent(); this.arrows.clearOn(m.p.head); this.arrows.clearOn(m.p.hips); this.arrows.clearOn(m.p.lL); this.list.splice(this.list.indexOf(m), 1); }
+  // dropped weapons: fall, turn, land flat on whatever slope is there, and stay
+  settle(dt) {
+    for (const d of this.dropped) { if (d.rest) continue; const m = d.m; d.v[1] -= 9.8 * dt; m.position.x += d.v[0] * dt; m.position.y += d.v[1] * dt; m.position.z += d.v[2] * dt; const g = this.town.ground(m.position.x, m.position.z, m.position.y + 0.3);
+      if (m.position.y > g + 0.05) { m.rotateX(d.w * dt); continue; }
+      const long = new THREE.Vector3(0, 1, 0).applyQuaternion(m.quaternion); long.y = 0; if (long.length() < 0.05) long.set(d.v[0], 0, d.v[2]); if (long.length() < 0.05) long.set(1, 0, 0); long.normalize(); // its length along the ground, its flat side up
+      const x = m.position.x, z = m.position.z, at = (a, b) => this.town.ground(x + a, z + b, g + 0.6), lim = (v) => Math.max(-0.7, Math.min(0.7, v)), e = 0.5, n = new THREE.Vector3(lim((at(-e, 0) - at(e, 0)) / (2 * e)), 1, lim((at(0, -e) - at(0, e)) / (2 * e))).normalize(); long.addScaledVector(n, -long.dot(n)).normalize();
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(n, long, new THREE.Vector3().crossVectors(n, long))); m.position.y = g + 0.1; // paving is laid 7 cm over the ground
+      d.rest = true; } }
+  update(dt, pl) { this.settle(dt);
     this.player = pl;
     for (const n of this.arrows.noises) { for (const m of this.list) m.hear(n); } this.arrows.noises.length = 0;
     for (const n of (pl.noises || [])) for (const m of this.list) m.hear(n); if (pl.noises) pl.noises.length = 0;

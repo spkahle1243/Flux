@@ -91,3 +91,12 @@ Every building is now a **type** (what it is for) built in a **style** (how its 
 4. **Walkways.** Every room keeps a metre-wide walkway clear from each way in and out to its middle, so no table or cart can cut a room in two.
 5. **Doors stay usable.** Later buildings aren't built on an existing doorstep. Street clutter keeps clear of doors. A door that would open into a drop, into the hillside or into something solid becomes a window. Almshouse cells whose street door had to close get an inner doorway to the next cell.
 6. **Verification.** `npm run arch` walks every enterable building in three towns on a 0.3 m grid from its doors, using the player's own collision. It reports any floor or room that can't be reached and any furniture placed on a stair. All three towns currently pass with no problems.
+
+## Doorways
+
+A doorway has to be clear to the **eye**, not only to the collision boxes. `node tools/doorsight.mjs` casts rays through every street door and inner door against the triangles really drawn, and lists what is in the way. `tools/doortest.mjs` only walks through the collision, and passed for a while with a stone plinth drawn across every door.
+
+- The plinth stops either side of a door (`footing(k, m, gap)` in `sand.py`), and the threshold is flush with the floor.
+- Inner door frames are two posts and a lintel.
+- On the room side the arch is finished by `surround()` in `interior.js`; `DOORS` holds each doorway's shape, which locked doors are cut to as well.
+- The ground is levelled in front of every door, and sand, rubble and rock pillars keep away (`doorClear` in `town.js`).

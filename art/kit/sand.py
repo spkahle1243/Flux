@@ -59,9 +59,10 @@ def course(k, m):
     base = 'ashlar' if m == 'plaster' else m; k.block(0, -.07, -.06, 4.02, .2, .1, base, bev=.025, jit=.004); k.block(0, -.04, .04, 4.0, .14, .06, base, bev=.015, jit=.004)
 
 
-def footing(k, m):
+def footing(k, m, gap=0):
+    """the plinth along the foot of a wall; gap is the half width of a doorway, which it stops either side of"""
     base = 'ashlar' if m == 'plaster' else m
-    k.block(0, -.13, 0, 4.0, .34, .45, base, bev=.04, jit=.01); k.block(0, -.07, .45, 4.0, .22, .3, base, bev=.03, jit=.008)
+    for c, w in (((-1 - gap / 2, 2 - gap), (1 + gap / 2, 2 - gap)) if gap else ((0, 4.0),)): k.block(c, -.13, 0, w, .34, .45, base, bev=.04, jit=.01); k.block(c, -.07, .45, w, .22, .3, base, bev=.03, jit=.008)
 
 
 def beams(k, z, n=5, out=.48, x0=-1.6, x1=1.6):
@@ -84,11 +85,11 @@ def lattice(k, xa, xb, za, zb, y):
 # ---- ground floor bays ----------------------------------------------------------------------------
 def g_sdoor(k, w='', closed=False, top='beams'):
     """a round-arched doorway, deep in the wall, framed by a band of relief"""
-    m = WALL[w]; r = .98; zs = 2.1; d = .5; footing(k, m)
+    m = WALL[w]; r = .98; zs = 2.1; d = .5; footing(k, m, r + .03)
     k.wall_arch(-2, 2, 0, G, 0, r, zs, 0, m); arch_reveal(k, m, r, zs, d)
     for sx in (-1, 1): strip(k, sx * (r + .14) - .17, sx * (r + .14) + .17, .75, zs + r + .3, -.02, band=2)
     strip(k, -r - .31, r + .31, zs + r + .3, zs + r + .64, -.02, band=2)
-    k.block(0, -.04, -.02, 2 * r + .2, .5, .12, 'ashlar', bev=.03)
+    k.block(0, .1, -.16, 2 * r, .6, .18, 'ashlar', bev=.01, jit=0)  # the threshold, flush with the floor
     if closed:
         n = 7
         for i in range(n): x = -r + 2 * r * (i + .5) / n; k.block(x, d - .08, 0, 2 * r / n - .012, .09, zs + math.sqrt(max(0, r * r - x * x)) - .02, 'timber', bev=.018, jit=.006, rnd=.3)
@@ -122,7 +123,7 @@ def g_swall(k, w='', top='beams'):
 
 def g_sarch(k, w='', top='relief'):
     """an open arcade bay: a wide round arch on square piers"""
-    m = WALL[w]; r = 1.42; zs = 1.95; d = .55; footing(k, m)
+    m = WALL[w]; r = 1.42; zs = 1.95; d = .5; footing(k, m, r + .03)
     for sx in (-1, 1): k.block(sx * 1.78, -.10, 0, .5, .3, zs + .05, 'ashlar' if m == 'plaster' else m, bev=.04)
     k.wall_arch(-2, 2, 0, G, 0, r, zs, 0, m); arch_reveal(k, m, r, zs, d); k.arch(0, zs, r, .2, 0, .06, n=15, mat='ashlar', bev=.02, key=1.2)
     topband(k, m, G, top)
@@ -183,7 +184,7 @@ def u_splain(k, w=''):
 def g_sportal(k, w=''):
     """the great door of a hall: a tall round-arched recess two storeys high, the door at its foot, a carved panel and a screened
     window above the door, the whole framed in bands of relief. Takes the ground bay and the bay above it."""
-    m = WALL[w]; H = G + F; r = 1.25; zs = H - 1.9; d = .28; footing(k, m)
+    m = WALL[w]; H = G + F; r = 1.25; zs = H - 1.9; d = .28; footing(k, m, r + .03)
     k.wall_arch(-2, 2, 0, H, 0, r, zs, 0, m); arch_reveal(k, m, r, zs, d)
     wall(k, m, -r, r, 0, zs, [(-.8, .8, 0, 2.6), (-1.0, 1.0, 3.0, 4.6), (-.45, .45, 4.9, 5.6)], y=d)
     k.grid(lambda u, v: (math.cos(pi * u) * r * v, d, zs + math.sin(pi * u) * r * v), 12, 2, m, double=True)

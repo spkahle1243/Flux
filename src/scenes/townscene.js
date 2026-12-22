@@ -44,7 +44,7 @@ function skirt(M, town, h, sd, amt, seed) {
   const [nx, nz, , , tx, tz] = SD[sd], W0 = 4 * h.b, D0 = 4 * h.deep, L = sd % 2 ? D0 : W0, half = (nx ? W0 : D0) / 2 + 0.02, reach = 0.9 + 1.5 * amt, nu = Math.max(4, Math.round(L / 0.5)), nv = 5, base = M.P.length / 3, keep = [];
   const doors = (h.bays[sd] || []).map((k, i) => (['door', 'arc', 'shop'].includes(k) || (sd === 0 && i === h.portal) ? -L / 2 + 4 * (i + 0.5) : null)).filter((u) => u !== null);
   for (let i = 0; i <= nu; i++) { const u = -L / 2 + (L * i) / nu, edge = Math.min(1, (L / 2 - Math.abs(u)) / 0.8), gap = doors.reduce((g, du) => Math.min(g, Math.max(0, (Math.abs(u - du) - 1.1) / 0.9)), 1), lump = 0.55 + 0.45 * Math.sin(u * 1.3 + seed) * Math.sin(u * 0.47 + seed * 0.3) + 0.25 * Math.sin(u * 3.1 + seed * 2), peak = amt * Math.max(0, lump) * Math.min(edge, gap) * (0.5 + 0.5 * Math.min(1, edge * 2));
-    for (let j = 0; j <= nv; j++) { const e = (reach * j) / nv, lx = nx * (half + e) + tx * u, lz = nz * (half + e) + tz * u, [x, z] = town.world(h, lx, lz), g = town.terrain(x, z), hgt = peak * Math.pow(1 - j / nv, 1.7), y = g + hgt - (j === nv ? 0.04 : 0) + 0.015; M.P.push(x, y, z); M.U.push(u / 5, e / 5); M.L.push(6); M.A.push(0.75 + 0.25 * (j / nv)); keep.push(hgt); }
+    for (let j = 0; j <= nv; j++) { const e = (reach * j) / nv, lx = nx * (half + e) + tx * u, lz = nz * (half + e) + tz * u, [x, z] = town.world(h, lx, lz), g = town.terrain(x, z), hgt = peak * Math.pow(1 - j / nv, 1.7) * town.doorClear(x, z), y = g + hgt - (j === nv ? 0.04 : 0) + 0.015; M.P.push(x, y, z); M.U.push(u / 5, e / 5); M.L.push(6); M.A.push(0.75 + 0.25 * (j / nv)); keep.push(hgt); }
   }
   // normals from the grid itself, so the light lies on it the way it lies on the dunes
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const at = (a, b) => base + Math.max(0, Math.min(nu, a)) * (nv + 1) + Math.max(0, Math.min(nv, b)), p = (q) => [M.P[q * 3], M.P[q * 3 + 1], M.P[q * 3 + 2]], a = p(at(i + 1, j)), b = p(at(i - 1, j)), c = p(at(i, j + 1)), d = p(at(i, j - 1)), du = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dv = [c[0] - d[0], c[1] - d[1], c[2] - d[2]]; let n = [du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]]; if (n[1] < 0) n = n.map((v) => -v); const l = Math.hypot(...n) || 1; M.N.push(n[0] / l, n[1] / l, n[2] / l); }
@@ -127,7 +127,7 @@ function interior(S, h, k, tint) {
     if (it.hang) add('wheel', it.x, fl.y + fl.H - 1.15, it.z, 0, 1);
     else if (it.tip) add(nm, it.x, fl.y + (nm === 'stool' ? 0.22 : 0.3), it.z, it.yaw, sc, { rz: nm === 'table' ? 0 : 1.45, rx: nm === 'table' ? 0.0 : 0 });
     else add(nm, it.x, fl.y, it.z, it.yaw, sc); }
-  if (P.tale === 'barricade') { const d = P.floors[0].wall[0].find((w) => w[4] === 'door'); if (d) add('crates', (d[0] + d[1]) / 2, h.y, P.floors[0].R.z1 - 1.3, 0.2, [0.9, 1, 0.8]); }
+  if (P.tale === 'barricade') { const d = P.floors[0].wall[0].find((w) => w[4] === 'door'); if (d) { const R0 = P.floors[0].R, x = Math.max(d[0], d[1]) + 1.15 < R0.x1 - 0.6 ? Math.max(d[0], d[1]) + 1.15 : Math.min(d[0], d[1]) - 1.15; add('crates', x, h.y, R0.z1 - 1.0, 0.2, [0.6, 0.8, 0.6]); } } // shoved aside: somebody got in
   if (P.tale === 'snow' || h.broken) { const top = P.floors[P.floors.length - 1]; add('drift0', -4 * h.b * 0.05 + 1, top.y, (4 * h.deep) * 0.12, 0.6, [1.2, 1.1, 1.0]); }
 }
 // ---- steps up to the doors that stand above the street ----
@@ -154,8 +154,8 @@ function highways(town, mat) {
 // ---- locked doors and the keys that open them ----
 function locks(town, mat) {
   const L = town.locks, root = new THREE.Group(), mesh = (M) => { const m = new THREE.Mesh(painted(M.P, M.N, M.U, M.L, M.A, M.I), mat); m.castShadow = m.receiveShadow = true; return m; };
-  for (const d of L.doors) { const M = new Mesher(null), W = 2 * d.w, H = d.arc ? 2.6 : 2.45, n = Math.max(3, Math.round(W / 0.32));
-    for (let i = 0; i < n; i++) M.box((W * i) / n + 0.01, 0.02, -0.07, (W * (i + 1)) / n - 0.01, H - (i % 2) * 0.04, 0.05, 'timber');
+  for (const d of L.doors) { const M = new Mesher(null), W = 2 * d.w, [, H, R] = d.shape, n = Math.max(5, Math.round(W / 0.2)); // planks cut to the arch
+    for (let i = 0; i < n; i++) M.box((W * i) / n + 0.01, 0.02, -0.07, (W * (i + 1)) / n - 0.01, H + Math.sqrt(Math.max(0, R * R - ((W * (i + 0.5)) / n - d.w) ** 2)) - 0.02, 0.05, 'timber');
     for (const y of [0.45, H - 0.55]) M.box(0.04, y, 0.05, W - 0.04, y + 0.12, 0.09, 'bronze'); M.box(W - 0.32, 1.05, 0.05, W - 0.18, 1.3, 0.12, 'bronze');
     const g = new THREE.Group(), c = Math.cos(d.yaw), s = Math.sin(d.yaw); g.position.set(d.x - c * d.w, d.y, d.z + s * d.w); g.rotation.y = d.yaw; g.add(mesh(M)); d.g = g; d.base = d.yaw; d.swing = 0; root.add(g); }
   for (const k of L.keys) { const M = new Mesher(null); M.box(-0.045, -0.006, -0.012, 0.045, 0.006, 0.012, 'bronze'); M.box(-0.045, -0.006, 0.05, 0.045, 0.006, 0.075, 'bronze'); M.box(-0.045, -0.006, 0.012, -0.03, 0.006, 0.05, 'bronze'); M.box(0.03, -0.006, 0.012, 0.045, 0.006, 0.05, 'bronze'); M.box(-0.009, -0.006, -0.2, 0.009, 0.006, -0.012, 'bronze'); M.box(-0.009, -0.006, -0.2, 0.05, 0.006, -0.17, 'bronze'); M.box(-0.009, -0.006, -0.14, 0.04, 0.006, -0.115, 'bronze');
@@ -173,7 +173,7 @@ export function buildValley(st, kit, tex, vol, { phone = false } = {}) {
   for (const q of town.rotundas) S.add(q.n, q.x, q.y - 0.3, q.z, hash(q.x, q.z) * 6, 1);
   const B = BRIDGE; B.spans.forEach((x, i) => { if (i !== B.broken) S.add('span', x, B.deck - 8.6, B.z, 0); }); for (const x of [B.x - 21, B.x - 7, B.x + 7, B.x + 21]) S.add('bridgepier', x, ICE_Y - 1.5, B.z, 0, [1, 1, 1]);
   S.add('span', B.x + 1.5, ICE_Y - 7.6, B.z + 1.5, 0.18, 1, null, { rz: 0.34 }); S.add('heap', B.x - 3, ICE_Y - 0.6, B.z - 2, 1, 3); S.add('heap', B.x + 3.5, ICE_Y - 0.6, B.z + 3, 2.4, 2.4);
-  { const [sx, sz] = GLACIER.snout, [hx, hz] = GLACIER.head, L2 = Math.hypot(hx - sx, hz - sz), dx = (sx - hx) / L2, dz = (sz - hz) / L2; S.add('glacier', (sx + hx) / 2, 61, (sz + hz) / 2, Math.atan2(-dz, dx), [L2 / 90, 1.05, 2.75], null, { rz: -0.37, far: 1 }); for (let i = 0; i < 9; i++) { const a = hash(i, 3) * 6.28, d = 10 + hash(i, 4) * 22; S.add('icecol' + (i % 3), sx + Math.cos(a) * d, town.ground(sx + Math.cos(a) * d, sz + Math.sin(a) * d) - 2, sz + Math.sin(a) * d, a * 3, [2.2, 0.6 + hash(i, 5), 2.2]); } }
+  { const [sx, sz] = GLACIER.snout, [hx, hz] = GLACIER.head, L2 = Math.hypot(hx - sx, hz - sz), dx = (sx - hx) / L2, dz = (sz - hz) / L2; S.add('glacier', (sx + hx) / 2, 61, (sz + hz) / 2, Math.atan2(-dz, dx), [L2 / 90, 1.05, 2.75], null, { rz: -0.37, far: 1 }); for (let i = 0; i < 9; i++) { const a = hash(i, 3) * 6.28, d = 10 + hash(i, 4) * 22, px = sx + Math.cos(a) * d, pz = sz + Math.sin(a) * d; if (town.doorClear(px, pz) >= 0 && town.doorSpots.some((q) => Math.hypot(q.x - px, q.z - pz) < 6)) continue; S.add('icecol' + (i % 3), sx + Math.cos(a) * d, town.ground(sx + Math.cos(a) * d, sz + Math.sin(a) * d) - 2, sz + Math.sin(a) * d, a * 3, [2.2, 0.6 + hash(i, 5), 2.2]); } }
   for (const p of town.props) S.add(p.n, p.x, p.y, p.z, p.yaw, p.s);
   for (const tr of town.trees) S.add(tr.n, tr.x, tr.y, tr.z, tr.yaw, tr.s, null, { far: Math.hypot(tr.x - 20, tr.z) > 360 ? 1 : 0 });
   for (const q of town.bushes) S.add(q.n, q.x, q.y, q.z, q.yaw, q.s, null, { far: Math.hypot(q.x - 20, q.z) > 300 ? 1 : 0 });

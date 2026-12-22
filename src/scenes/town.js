@@ -98,7 +98,9 @@ export class Town {
     for (const sg of [-1, 1]) { const xa = XR + sg * 21, along = (x - xa) * sg, dz = Math.abs(z - ZB); if (along > -1.5 && along < 46 && dz < 12) { const ramp = lerp(DECK, h, sm(1, 44, along)), k = 1 - sm(4.6, 10, dz); h = Math.max(h, lerp(h, ramp, k)); } }
     for (const zn of this.zonesAt(x, z, 0.9)) h = Math.min(h, zn.h.y - 0.3);
     // under every building the ground is dug down to its floor, so the hill never comes in through a wall or a window
-    if (this.carve) for (const o of this.near(x, z)) { if (o.house) { const [lx, lz] = this.local(o, x, z); if (Math.abs(lx) < 2 * o.b + 0.35 && Math.abs(lz) < 2 * o.deep + 0.35) h = Math.min(h, o.y - 0.25); } else if (o.round && Math.hypot(x - o.x, z - o.z) < o.r + 0.3) h = Math.min(h, o.y0 + 9 - 0.2); }
+    if (this.carve) for (const o of this.near(x, z)) { if (o.house) { const [lx, lz] = this.local(o, x, z); if (Math.abs(lx) < 2 * o.b + 0.35 && Math.abs(lz) < 2 * o.deep + 0.35) h = Math.min(h, o.y - 0.25);
+        // a level step in front of every door, so neither the hill nor the paving stands up over the threshold
+        if (o.enter) o.bays.forEach((L, sd) => L.forEach((k, i) => { if (k !== 'door' && k !== 'arc') return; const [nx, nz, , , tx, tz] = SIDES[sd], n = lx * nx + lz * nz - 2 * (nx ? o.b : o.deep), u = Math.abs(lx * tx + lz * tz + (sd % 2 ? 2 * o.deep : 2 * o.b) - 4 * (i + 0.5)); if (n > 0 && n < 4 && u < 3) h = Math.min(h, o.y - 0.1 + 0.3 * Math.max(0, n - 2.2, u - 1.9)); })); } else if (o.round && Math.hypot(x - o.x, z - o.z) < o.r + 0.3) h = Math.min(h, o.y0 + 9 - 0.2); }
     return h;
   }
   // ---- the terrain grid: fine in town, coarse towards the peaks ----
@@ -133,6 +135,8 @@ export class Town {
   roofUnderAny(x, z, not) { for (const o of this.near(x, z)) if (o.house && o.roof && o.x !== not.x) { const [lx, lz] = this.local(o, x, z); if (this.roofAt(o, lx, lz) !== null) return o; } return null; }
   // is something standing here that a person couldn't pass (outside: a house, a wall, a prop)?
   blockedAt(x, z, y, r = 0.45) { for (const o of this.near(x, z)) { if (y + 1.7 < o.y0 || y + 0.35 > o.y1) continue; const dx = x - o.x, dz = z - o.z; if (o.circle ? Math.hypot(dx, dz) < o.r + r : Math.abs(dx * o.c - dz * o.s) < o.hw + r && Math.abs(dx * o.s + dz * o.c) < o.hd + r) return true; } return false; }
+  // 0 in front of any open street door, 1 a couple of metres away: nothing gets heaped or stood in between
+  doorClear(x, z) { if (!this.doorSpots) { this.doorSpots = []; for (const h of this.houses) if (h.enter) for (const p of this.doorPoints(h)) this.doorSpots.push(p); } let k = 1; for (const p of this.doorSpots) { const d = Math.abs(p.x - x) + Math.abs(p.z - z) > 6 ? 9 : Math.hypot(p.x - x, p.z - z); if (d < 2.6) k = Math.min(k, Math.max(0, (d - 1.7) / 0.9)); } return k; }
   doorPoints(h) { const out = [], W = 4 * h.b, D = 4 * h.deep; (h.bays || []).forEach((L, sd) => L.forEach((k, i) => { if (k !== 'door' && k !== 'arc' && k !== 'closed') return; const [nx, nz, , , tx, tz] = SIDES[sd], Ln = sd % 2 ? D : W, u = -Ln / 2 + 4 * (i + 0.5), half = (nx ? W : D) / 2, [x, z] = this.world(h, nx * (half + 1.3) + tx * u, nz * (half + 1.3) + tz * u); out.push({ x, z }); })); return out; }
   // ---- inside buildings ----
   zonesAt(x, z, m) { const L = this.zones.get(Math.floor(x / 8) + ',' + Math.floor(z / 8)); if (!L) return []; const o = []; for (const q of L) { const dx = x - q.x, dz = z - q.z, u = dx * q.c - dz * q.s, v = dx * q.s + dz * q.c; if (Math.abs(u) < q.hw + m && Math.abs(v) < q.hd + m) o.push(q); } return o; }

@@ -1,6 +1,6 @@
 // A handful of buildings are locked. Each lock's key lies somewhere else in the valley, in a building you can walk into.
 // Most doors stay open: a locked door should feel like a find, not a chore.
-import { SIDES, ITEM } from './interior.js';
+import { SIDES, ITEM, doorShape } from './interior.js';
 import { rng } from '../core/math.js';
 const NAME = { hall: (h) => (h.fn === 'inn' ? 'the inn' : 'the guild hall'), warehouse: () => 'the warehouse', tower: () => 'the tower house', chapel: () => 'the chapel', house: (h) => 'the ' + ({ home: 'house', counting: 'counting house', smithy: 'smithy', weaver: 'weaver\u2019s house' }[h.fn] || h.type), long: (h) => 'the ' + h.type, market: () => 'the market hall', cottage: () => 'the cottage' };
 const OWNERS = ['Harl', 'Venn', 'Osk', 'Mirel', 'Tobb', 'Saar', 'Ketter', 'Brannoc'];
@@ -11,8 +11,8 @@ export function makeLocks(town, seed = 11) {
   const doors = [], keys = [];
   for (const h of locked) {
     h.locked = true; const own = OWNERS[doors.length ? new Set(doors.map((d) => d.h)).size : 0], base = NAME[h.kind](h), name = (h.kind === 'chapel' || h.fn === 'inn' ? base : own + '\u2019s ' + base.replace(/^the /, '')) + near(h.x, h.z), W0 = 4 * h.b, D0 = 4 * h.deep;
-    h.bays.forEach((L, s) => L.forEach((k, i) => { if (k !== 'door' && k !== 'arc') return; const [nx, nz, Lk, yl, tx, tz] = SIDES[s], Ln = Lk === 'W' ? W0 : D0, u = -Ln / 2 + 4 * (i + 0.5), half = (nx ? W0 : D0) / 2, lx = nx * (half - 0.25) + tx * u, lz = nz * (half - 0.25) + tz * u, [x, z] = town.world(h, lx, lz), w = k === 'arc' ? 1.45 : 0.95;
-      const o = { x, z, yaw: h.yaw + yl, hw: w, hd: 0.3, y0: h.y - 0.3, y1: h.y + (k === 'arc' ? 3.3 : 2.8), lockedDoor: true }; town.block(o); doors.push({ h, name, x, z, y: h.y, yaw: h.yaw + yl, w, H: o.y1 - h.y, o, open: false, arc: k === 'arc' }); })); }
+    h.bays.forEach((L, s) => L.forEach((k, i) => { if (k !== 'door' && k !== 'arc') return; const [nx, nz, Lk, yl, tx, tz] = SIDES[s], Ln = Lk === 'W' ? W0 : D0, u = -Ln / 2 + 4 * (i + 0.5), half = (nx ? W0 : D0) / 2, lx = nx * (half - 0.25) + tx * u, lz = nz * (half - 0.25) + tz * u, [x, z] = town.world(h, lx, lz), shape = doorShape(h, s, i), w = shape[0];
+      const o = { x, z, yaw: h.yaw + yl, hw: w, hd: 0.3, y0: h.y - 0.3, y1: h.y + (k === 'arc' ? 3.3 : 2.8), lockedDoor: true }; town.block(o); doors.push({ h, name, x, z, y: h.y, yaw: h.yaw + yl, w, H: o.y1 - h.y, o, open: false, arc: k === 'arc', shape }); })); }
   // keys: on a table, a chest or a counter in some other open building, well away from its lock
   const spots = (h) => { const P = h.plan, out = []; for (const it of P.items) { if (!['table', 'longtable', 'chest', 'counter', 'altar', 'crates'].includes(it.n) || it.tip) continue; const fl = P.floors[it.f], hh = it.hh ?? ITEM[it.n][2]; out.push([it.x, fl.y + hh + 0.02, it.z]); } if (!out.length) { const fl = P.floors[0], R = fl.rooms[0]; out.push([(R.x0 + R.x1) / 2, fl.y + 0.04, (R.z0 + R.z1) / 2]); } return out; };
   for (const d0 of doors.filter((d, i, a) => a.findIndex((q) => q.h === d.h) === i)) {

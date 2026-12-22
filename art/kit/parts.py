@@ -221,7 +221,7 @@ def r_broken(k, mat='roof', D=4.0, H=4.9):
         if k.r.random() < .8: k.at(x, -.85, -.18, rx=a); k.block(0, L * .5, -.17, .15, L * k.r.uniform(.55, 1.0), .16, 'timber', bev=.02); k.pop()
     k.block(0, -.80, -.30, 4, .09, .18, 'timber', bev=.02); k.icicles(-1.95, 1.95, -.84, -.27, 10, .8)
     k.grid(lambda u, v: (lambda p: (p[0], p[1], p[2] + .05 + .12 * math.sin(pi * v)))(f(u, v * cut * .9)), 8, 3, 'snow', uv=lambda u, v: (u * 4, v * 2))
-def footing(k): k.block(0, .18, -8, 4.04, .56, 8.06, 'rubble', bev=.05, jit=.02)
+def footing(k): k.block(0, .18, -8, 4.04, .56, 8.0, 'rubble', bev=.05, jit=.02)
 def pedestal(k):
     k.block(0, 0, 0, 2.1, 2.1, .45, 'ashlar', bev=.06); k.block(0, 0, .45, 1.55, 1.55, 2.0, 'ashlar', bev=.05); k.block(0, 0, 2.45, 1.95, 1.95, .32, 'ashlar', bev=.06); k.snowcap(-.98, .98, -.98, .98, 2.77, .16)
     k.grid(lambda u, v: (-.6 + 1.2 * u, -.785, .8 + 1.1 * v), 1, 1, 'frieze', uv=lambda u, v: (u * .6, .5 + v * .24), off=(0, 0))

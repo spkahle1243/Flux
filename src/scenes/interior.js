@@ -9,7 +9,7 @@ const WALL = 0.5, LIN = 0.22, IN = WALL + LIN; // the inner face of a wall is 0.
 export const G = 4.2, F = 3.2;
 // what an opening in the outside wall looks like from inside, per module
 // the desert bays, in every wall material: [centre along the bay, half width, bottom, top] of each opening
-const SANDH = { g_sportal: [[0, 0.8, 0, 2.6]], g_sdoor: [[0, 0.98, 0, 2.1], [0, 0.72, 0, 2.8]], g_sarch: [[0, 1.42, 0, 1.95], [0, 1.05, 0, 3.0]], g_sshop: [[0, 1.45, 0.9, 2.6]], u_swin: [[0, 0.4, 1.0, 2.2]], u_swinb: [[0, 0.4, 1.0, 2.2]], u_stwin: [[-0.9, 0.3, 1.0, 2.25], [0.9, 0.3, 1.0, 2.25]], u_sbox: [[0, 0.7, 0.3, 2.5]] };
+const SANDH = { g_sportal: [[0, 0.8, 0, 2.6]], g_sdoor: [[0, 0.98, 0, 3.08]], g_sarch: [[0, 1.42, 0, 3.37]], g_sshop: [[0, 1.45, 0.9, 2.6]], u_swin: [[0, 0.4, 1.0, 2.2]], u_swinb: [[0, 0.4, 1.0, 2.2]], u_stwin: [[-0.9, 0.3, 1.0, 2.25], [0.9, 0.3, 1.0, 2.25]], u_sbox: [[0, 0.7, 0.3, 2.5]] };
 export const HOLES = { ...Object.fromEntries(Object.entries(SANDH).flatMap(([k, v]) => ['', '_a', '_m'].map((w) => [k + w, v]))), g_open: [[0, 0.92, 0, 2.3], [0, 0.6, 0, 2.75]], g_window: [[0, 0.98, 1.05, 2.4], [0, 0.62, 1.05, 2.9]], g_window2: [[0, 0.98, 1.05, 2.4], [0, 0.62, 1.05, 2.9]], g_arcade: [[0, 1.42, 0, 2.6], [0, 0.95, 0, 3.25]], g_plankdoor: [[0, 0.88, 0, 2.3]], g_plank: [[0, 0.43, 1.47, 2.43]], g_shop: [[0, 1.42, 0.9, 2.55]], u_plank: [[0, 0.43, 1.12, 2.18]], u_slate: [[0, 0.53, 1.07, 2.53]], u_gallery: [[0, 0.52, 1.25, 2.58]],  door: [[0, 0.92, 0, 2.3], [0, 0.6, 0, 2.75]], win: [[0, 0.98, 1.05, 2.4], [0, 0.62, 1.05, 2.9]], arc: [[0, 1.42, 0, 2.6], [0, 0.95, 0, 3.25]], u_timber: [[0, 0.52, 1.25, 2.58]], u_timberx: [[0, 0.52, 1.25, 2.58]], u_timberk: [[0, 0.52, 1.25, 2.58]], u_plaster: [[0, 0.52, 1.05, 2.58]], u_plaster1: [[0, 0.52, 1.05, 2.58]], u_twin: [[-1.0, 0.38, 1.25, 2.58], [1.0, 0.38, 1.25, 2.58]], u_stone: [[0, 0.55, 0.78, 2.0], [0, 0.34, 0.78, 2.25]], u_oriel: [[0, 1.05, 1.18, 2.5]] };
 // the four outside walls: outward normal (x,z), length key, module yaw, tangent (x,z)
 export const SIDES = [[0, 1, 'W', 0, 1, 0], [1, 0, 'D', Math.PI / 2, 0, -1], [0, -1, 'W', Math.PI, -1, 0], [-1, 0, 'D', -Math.PI / 2, 0, 1]];
@@ -179,6 +179,19 @@ export function railEdges(rl, fl) {
     out.push([ax, az, bx, bz]); }
   return out;
 }
+// The shape of each kind of street doorway: half width, where the arch springs (or the lintel sits), the arch's radius.
+export const DOORS = { g_sdoor: [0.98, 2.1, 0.98], g_sarch: [1.42, 1.95, 1.42], g_sportal: [0.8, 2.6, 0] };
+export const doorShape = (h, s, i) => DOORS[(h.gb ? h.gb(s, i) : '').replace(/_(a|m)$/, '')] || [0.98, 2.1, 0.98];
+// The stone surround of a doorway on the room side. The wall is half a metre thick at a door: this carries it into the room and
+// finishes it with the same round arch you see from the street.
+function surround(M, h, s, u, [w, zs, r], y0) {
+  const [nx, nz, , , tx, tz] = SIDES[s], half = (nx ? 4 * h.b : 4 * h.deep) / 2, D = 0.5, W = w + 0.22, H = zs + r + 0.22, sc = SC.ashlar, at = (a, y, d) => [nx * (half - d) + tx * (u + a), y0 + y, nz * (half - d) + tz * (u + a)];
+  const q = (p, n) => { const e = (i, j) => [p[j][0] - p[i][0], p[j][1] - p[i][1], p[j][2] - p[i][2]], a = e(0, 1), b = e(0, 2), cr = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] < 0) p = [p[0], p[3], p[2], p[1]]; M.quad(p, n, 'ashlar', p.map((c) => [(Math.abs(n[1]) > 0.5 ? c[0] + c[2] : Math.abs(n[0]) > 0.5 ? c[2] : c[0]) / sc, (Math.abs(n[1]) > 0.5 ? c[2] : c[1]) / sc])); };
+  const inn = [-nx, 0, -nz], face = (a0, a1, b0, b1, c0 = b0, c1 = b1) => q([at(a0, b0, D), at(a1, c0, D), at(a1, c1, D), at(a0, b1, D)], inn);
+  for (const e of [-1, 1]) { face(e * w, e * W, 0, H); q([at(e * W, 0, D), at(e * W, 0, 0.2), at(e * W, H, 0.2), at(e * W, H, D)], [tx * e, 0, tz * e]); }
+  const n = r ? 14 : 1; for (let i = 0; i < n; i++) { const a = -w + (2 * w * i) / n, b = -w + (2 * w * (i + 1)) / n, ya = zs + Math.sqrt(Math.max(0, r * r - a * a)), yb = zs + Math.sqrt(Math.max(0, r * r - b * b)); face(a, b, r ? ya : zs, H, r ? yb : zs, H); }
+  q([at(-W, H, 0.2), at(W, H, 0.2), at(W, H, D), at(-W, H, D)], [0, 1, 0]);
+}
 export function buildInterior(h, P) {
   const M = new Mesher(P.lights), timberFloor = h.kind !== 'warehouse' && h.kind !== 'chapel' && h.kind !== 'market' && h.fn !== 'smithy', W0 = 4 * h.b, D0 = 4 * h.deep;
   for (const fl of P.floors) {
@@ -193,8 +206,9 @@ export function buildInterior(h, P) {
       // timber framing on plaster walls
       if (mat === 'plaster') { const L = nz ? r.x1 - r.x0 : r.z1 - r.z0, n = Math.max(1, Math.round(L / 2.2)); for (let i = 0; i <= n; i++) { const u = (nz ? r.x0 : r.z0) + (L * i) / n; if (flip.some(([a, b]) => u > a - 0.15 && u < b + 0.15)) continue; if (nz) M.box(u - 0.11, y, nz > 0 ? r.z1 - 0.08 : r.z0, u + 0.11, top, nz > 0 ? r.z1 : r.z0 + 0.08, 'timber'); else M.box(nx > 0 ? r.x1 - 0.08 : r.x0, y, u - 0.11, nx > 0 ? r.x1 : r.x0 + 0.08, top, u + 0.11, 'timber'); } }
     }
+    if (fl.f === 0) h.bays.forEach((L, s) => L.forEach((k, i) => { if (k === 'door' || k === 'arc') surround(M, h, s, -(s % 2 ? D0 : W0) / 2 + 4 * (i + 0.5), doorShape(h, s, i), y); }));
     // partitions, with a doorway
-    for (const p of fl.parts) { const w = 0.62, H = Math.min(fl.H, 2.5); if (p.door == null) { if (p.axis === 'z') M.wall('x', p.at, 0.18, p.a, p.b, y, top, [], 'plaster'); else M.wall('z', p.at, 0.18, p.a, p.b, y, top, [], 'plaster'); continue; } if (p.axis === 'z') { M.wall('x', p.at, 0.18, p.a, p.b, y, top, [[p.door - w, p.door + w, y, y + H]], 'plaster'); M.box(p.door - w - 0.12, y, p.at - 0.13, p.door + w + 0.12, y + H + 0.2, p.at + 0.13, 'timber', 'Yy'); } else { M.wall('z', p.at, 0.18, p.a, p.b, y, top, [[p.door - w, p.door + w, y, y + H]], 'plaster'); M.box(p.at - 0.13, y, p.door - w - 0.12, p.at + 0.13, y + H + 0.2, p.door + w + 0.12, 'timber', 'Yy'); } }
+    for (const p of fl.parts) { const w = 0.62, H = Math.min(fl.H, 2.5); if (p.door == null) { if (p.axis === 'z') M.wall('x', p.at, 0.18, p.a, p.b, y, top, [], 'plaster'); else M.wall('z', p.at, 0.18, p.a, p.b, y, top, [], 'plaster'); continue; } if (p.axis === 'z') { M.wall('x', p.at, 0.18, p.a, p.b, y, top, [[p.door - w, p.door + w, y, y + H]], 'plaster'); for (const e of [-1, 1]) M.box(p.door + e * (w + 0.06) - 0.06, y, p.at - 0.13, p.door + e * (w + 0.06) + 0.06, y + H, p.at + 0.13, 'timber'); M.box(p.door - w - 0.12, y + H, p.at - 0.13, p.door + w + 0.12, y + H + 0.16, p.at + 0.13, 'timber'); } else { M.wall('z', p.at, 0.18, p.a, p.b, y, top, [[p.door - w, p.door + w, y, y + H]], 'plaster'); for (const e of [-1, 1]) M.box(p.at - 0.13, y, p.door + e * (w + 0.06) - 0.06, p.at + 0.13, y + H, p.door + e * (w + 0.06) + 0.06, 'timber'); M.box(p.at - 0.13, y + H, p.door - w - 0.12, p.at + 0.13, y + H + 0.16, p.door + w + 0.12, 'timber'); } }
     // posts carrying the beams
     if (fl.f === 0) for (const [x, z] of P.posts) { M.box(x - 0.17, y, z - 0.17, x + 0.17, top - 0.25, z + 0.17, 'timber'); M.box(x - 0.6, top - 0.5, z - 0.12, x + 0.6, top - 0.25, z + 0.12, 'timber'); M.box(x - 0.3, y, z - 0.3, x + 0.3, y + 0.25, z + 0.3, 'ashlar'); }
     // ceiling and its beams: the next floor, or a ceiling under the roof (broken if the roof is)
