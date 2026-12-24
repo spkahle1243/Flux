@@ -61,7 +61,8 @@ export class Fight {
     const near = m.hp < m.max * 0.4, end = open && (near || heavy), dmg = mv.dmg * (open ? 1.5 : 1) * (end ? 1.9 : 1) * (1 - m.P.armor * (heavy ? 0.2 : 0.45)); SND.play('cut', at, { k: end || heavy ? 1 : 0.3, gain: 1 }); if (end) SND.play('hitHead', at, { gain: 0.6 }); this.stop = end ? 0.12 : heavy ? 0.085 : 0.05; this.shake = Math.max(this.shake, end || heavy ? 0.5 : 0.25); const was = m.state; m.harm(dmg, dir, { how: 'blade', poise: mv.poise * (open ? 0 : 1) }); if (m.alive) { m.aware = 1; if (was !== 'combat') m.alertTo(this.raid.player, true); if (!m.act) { m.b.vx += dir[0] * (heavy ? 4 : 2.4); m.b.vz += dir[2] * (heavy ? 4 : 2.4); } }
   }
   // the frame's time, held for an instant when a blow lands
-  time(dt) { if (this.stop > 0) { this.stop -= dt; return dt * 0.06; } return dt; }
+  // (never for long, never twice in quick succession: in a crowd it would read as the game stalling)
+  time(dt) { this.sinceStop = (this.sinceStop ?? 1) + dt; if (this.stop > 0 && this.sinceStop > 0.4) { this.holding = Math.min(this.stop, 0.07); this.sinceStop = 0; } this.stop = 0; if (this.holding > 0) { this.holding -= dt; return dt * 0.25; } return dt; }
   // the jolt of it, in the camera
   jolt(cam, dt) { if (this.shake < 0.01) { this.shake = 0; return; } const t = performance.now() * 0.001, k = this.shake * this.shake * 0.028; cam.rotateX(Math.sin(t * 71) * k); cam.rotateY(Math.sin(t * 57 + 2) * k); cam.rotateZ(Math.sin(t * 63 + 4) * k * 1.3); this.shake *= Math.exp(-dt * 7); cam.updateMatrixWorld(); }
   hurt(dmg, dir, src) {
